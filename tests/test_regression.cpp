@@ -24,8 +24,11 @@
 
 // ---- environment stubs --------------------------------------------------
 EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> permanent_data_file;
-void FLASH_write( uint32_t * dest, uint32_t * source, unsigned n_words, bool)
+static unsigned unlocked_flash_writes = 0; // synchronized flash writes done without holding the EEPROM lock
+void FLASH_write( uint32_t * dest, uint32_t * source, unsigned n_words, bool synchronized)
 {
+  if( synchronized && stub_lock_depth() == 0)
+    ++unlocked_flash_writes;
   memcpy( dest, source, n_words * sizeof( uint32_t));
 }
 
@@ -86,6 +89,8 @@ static void test_eeprom_file_system( void)
   check( permanent_data_file.store_data( BOARD_ID, (uint8_t)42), "EEPROM: store direct value");
   calibration[0] = 0.5f; // newer version of the same entry
   check( permanent_data_file.store_data( ACCELEROMETER_CALIBRATION, 6, calibration) != 0, "EEPROM: store update");
+  check( unlocked_flash_writes == 0, "EEPROM: store_data holds the lock while writing flash");
+  check( stub_lock_depth() == 0, "EEPROM: store_data releases the lock again");
 
   EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> after_reboot;
   check( after_reboot.set_memory_to_existing_data( storage, storage + 256), "EEPROM: consistent after reboot");

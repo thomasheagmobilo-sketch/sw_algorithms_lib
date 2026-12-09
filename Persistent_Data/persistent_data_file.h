@@ -151,10 +151,21 @@ public:
 
   EEPROM_file_system_node * store_data( EEPROM_file_system_node::ID_t id, unsigned data_size_words, const void * data, bool synchronized = true)
   {
+    // The lock must live for the whole write. It used to be declared as the
+    // statement of an "if", so the lock object was destroyed again right at the
+    // end of that statement and the write ran unprotected. The mutex has to be
+    // recursive, store_data_locked() calls retrieve_data(), which locks again.
     if( synchronized)
-      LOCK_SECTION();
+      {
+	LOCK_SECTION();
+	return store_data_locked( id, data_size_words, data, synchronized);
+      }
+    return store_data_locked( id, data_size_words, data, synchronized);
+  }
 
-
+private:
+  EEPROM_file_system_node * store_data_locked( EEPROM_file_system_node::ID_t id, unsigned data_size_words, const void * data, bool synchronized)
+  {
     EEPROM_file_system_node * node;
 
     // at first: check if this information is already stored identically
@@ -206,6 +217,7 @@ public:
     return node;
   }
 
+public:
   bool store_data( EEPROM_file_system_node::ID_t id, const uint8_t data, bool synchronized = true)
   {
     return store_data( id, EEPROM_file_system_node::DIRECT_8_BIT, &data, synchronized);
