@@ -36,7 +36,7 @@ public:
     dlc(_dlc),
     data_l(_data)
   {}
-  bool operator ==(const CANpacket&right)
+  bool operator ==(const CANpacket&right) const
     {
       if(
 	  (id != right.id) or
@@ -44,7 +44,8 @@ public:
 	  )
 	return false;
 
-      for( unsigned count = dlc; count > 0; --count)
+      // a classic CAN frame has 8 data bytes at most, also for DLC 9 .. 15
+      for( unsigned count = dlc > 8 ? 8 : dlc; count > 0; --count)
 	if( data_b[ count-1] != right.data_b[ count-1])
 	  return false;
 

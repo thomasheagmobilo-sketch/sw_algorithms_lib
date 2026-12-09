@@ -15,6 +15,7 @@
 #include "ascii_support.h"
 #include "NMEA_format.h"
 #include "persistent_data.h"
+#include "generic_CAN_driver.h"
 #include "abstract_EEPROM_storage.h"
 #include "flexible_log_file.h"
 #include "microphone_analysis.h"
@@ -233,6 +234,21 @@ static void test_parameter_names( void)
   check( find_parameter_from_name( unknown) == 0, "parameter names: unknown name");
 }
 
+static void test_CAN_packet_compare( void)
+{
+  const CANpacket a( 0x120, 4, 0x1122334455667788ull);
+  CANpacket b( 0x120, 4, 0x9999999955667788ull); // differs only behind the DLC
+  check( a == b, "CAN: compare only the first dlc bytes");
+  b.data_b[3] ^= 1;
+  check( ! (a == b), "CAN: data difference found");
+  check( ! (a == CANpacket( 0x121, 4, 0x1122334455667788ull)), "CAN: id difference found");
+
+  // DLC above 8 must not read behind the data (run with -fsanitize=address to see it)
+  const CANpacket c( 0x120, 15, 0x1122334455667788ull), d( 0x120, 15, 0x1122334455667788ull);
+  check( c == d, "CAN: DLC above 8 compares 8 bytes");
+  check( ! (c == CANpacket( 0x120, 15, 0x1122334455667789ull)), "CAN: DLC above 8 finds a difference");
+}
+
 // feed a sine (amplitude relative to full scale) plus tiny noise for 3 s
 static microphone_record_t microphone_tone( float frequency, float amplitude, unsigned *records = 0)
 {
@@ -316,6 +332,7 @@ int main( void)
   test_ascii_formatting();
   test_PLARS_bugs();
   test_parameter_names();
+  test_CAN_packet_compare();
   test_microphone_analysis();
 
   printf( "%u checks, %u failed\n", checks, failures);
