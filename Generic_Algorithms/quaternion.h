@@ -48,13 +48,20 @@ public:
 	    vector <datatype, 4>::e[0]=1;
 	  };
 
-	//! normalize quaternion absolute value to ONE
+	//! normalize quaternion absolute value to ONE,
+	//! a (near) zero quaternion becomes the identity rotation
 	inline void normalize(void)
 	{
 	  datatype tmp = this->e[0] * this->e[0]
 		       + this->e[1] * this->e[1]
 		       + this->e[2] * this->e[2]
 		       + this->e[3] * this->e[3] ;
+	  if( tmp <= EPSILON) // no rotation information left: avoid inf / NaN
+	    {
+	      this->e[0] = ONE;
+	      this->e[1] = this->e[2] = this->e[3] = ZERO;
+	      return;
+	    }
 	  tmp = ONE / tmp;
 	  tmp = SQRT( tmp);
 	  for( int i = 0; i < 4; ++i)

@@ -119,6 +119,28 @@ static void test_quaternion( void)
     }
 }
 
+static void test_normalize( void)
+{
+  float3vector v;
+  v[0] = 3.0f; v[1] = 0.0f; v[2] = -4.0f;
+  v.normalize();
+  check( fabsf( v[0] - 0.6f) < 1e-6f && v[1] == 0.0f && fabsf( v[2] + 0.8f) < 1e-6f, "normalize: vector");
+
+  float3vector zero;
+  zero[0] = zero[1] = zero[2] = 0.0f;
+  zero.normalize();
+  check( zero[0] == 0.0f && zero[1] == 0.0f && zero[2] == 0.0f, "normalize: zero vector stays zero");
+
+  quaternion<float> q;
+  q[0] = 2.0f; q[1] = 0.0f; q[2] = 0.0f; q[3] = 0.0f;
+  q.normalize();
+  check( fabsf( q[0] - 1.0f) < 1e-6f, "normalize: quaternion");
+
+  q[0] = q[1] = q[2] = q[3] = 0.0f;
+  q.normalize();
+  check( q[0] == 1.0f && q[1] == 0.0f && q[2] == 0.0f && q[3] == 0.0f, "normalize: zero quaternion becomes identity");
+}
+
 static void test_least_square_fit( void)
 {
   linear_least_square_fit<float> fit;
@@ -222,6 +244,7 @@ int main( void)
   test_eeprom_file_system();
   test_log_record_headers();
   test_quaternion();
+  test_normalize();
   test_least_square_fit();
   test_ascii_formatting();
   test_microphone_analysis();

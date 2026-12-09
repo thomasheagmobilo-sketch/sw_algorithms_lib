@@ -135,10 +135,12 @@ public:
 	  return e[index];
 	}
 
-	//! vector normalization
+	//! vector normalization, a (near) zero vector is left unchanged
 	void normalize( void)
 	{
 		datatype norm = abs();
+		if( norm <= EPSILON) // no direction: avoid inf / NaN
+		  return;
 		norm = ONE / norm;
 		*this *= norm;
 	}
