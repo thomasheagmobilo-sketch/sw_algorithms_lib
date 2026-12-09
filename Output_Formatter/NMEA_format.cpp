@@ -345,7 +345,7 @@ void format_PLARS ( float value, parameter_type type, char * &p)
       break;
     case BUGS:  //BUGS Bugs in % (0 - 50)
       value = CLIP( value, 1.0f, 1.5f);
-      value = (value - 1.0f) * 100.0f + 0.5f; // Scale CAN
+      value = (value - 1.0f) * 100.0f; // factor -> percent, to_ascii_n_decimals() rounds
       append_string( p, PLARS_BUGS);
       to_ascii_n_decimals( value, 2, p);
         break;

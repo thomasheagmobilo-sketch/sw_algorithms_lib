@@ -13,6 +13,7 @@
 #include "NAV_tuning_parameters.h" // Linear_Least_Square_Fit.h needs it but does not include it
 #include "Linear_Least_Square_Fit.h"
 #include "ascii_support.h"
+#include "NMEA_format.h"
 #include "abstract_EEPROM_storage.h"
 #include "flexible_log_file.h"
 #include "microphone_analysis.h"
@@ -166,6 +167,27 @@ static void test_ascii_formatting( void)
     }
 }
 
+static void test_PLARS_bugs( void)
+{
+  // bugs factor 1.0 .. 1.5 is sent as percent 0 .. 50
+  struct { float factor; const char * expected; } cases[] =
+    { { 1.0f, "BUGS,0.00*" }, { 1.10f, "BUGS,10.00*" }, { 1.235f, "BUGS,23.50*" }, { 1.5f, "BUGS,50.00*" },
+      { 0.9f, "BUGS,0.00*" }, { 2.0f, "BUGS,50.00*" } };
+  for( auto &c : cases)
+    {
+      char buffer[64];
+      char * p = buffer;
+      format_PLARS( c.factor, BUGS, p);
+      *p = 0;
+      check( strncmp( buffer, "$PLARS,L,", 9) == 0 && strstr( buffer, c.expected) != 0, "PLARS: BUGS percent");
+    }
+  char buffer[64];
+  char * p = buffer;
+  format_PLARS( 1.7f, BALLAST, p);
+  *p = 0;
+  check( strstr( buffer, "BAL,1.000*") != 0, "PLARS: ballast clipped");
+}
+
 // feed a sine (amplitude relative to full scale) plus tiny noise for 3 s
 static microphone_record_t microphone_tone( float frequency, float amplitude, unsigned *records = 0)
 {
@@ -247,6 +269,7 @@ int main( void)
   test_normalize();
   test_least_square_fit();
   test_ascii_formatting();
+  test_PLARS_bugs();
   test_microphone_analysis();
 
   printf( "%u checks, %u failed\n", checks, failures);
