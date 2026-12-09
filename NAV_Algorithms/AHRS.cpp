@@ -37,6 +37,15 @@
 
 #include "stdio.h"
 
+//! D-GNSS antenna base length, a value below 0.5 m is replaced by 1 m
+//! like ensure_EEPROM_parameter_integrity() does at boot: it can be
+//! changed at run time (CAN) and is a divisor
+static float antenna_baselength( void)
+{
+  float baselength = configuration( ANT_BASELENGTH);
+  return baselength >= 0.5f ? baselength : 1.0f; // also catches NaN
+}
+
 /**
  * @brief initial attitude setup from observables
  */
@@ -135,8 +144,8 @@ AHRS_type::AHRS_type (float sampling_time)
   turn_rate_averager( ANGLE_F_BY_FS),
   G_load_averager(     G_LOAD_F_BY_FS),
   magnetic_disturbance_averager( 0.001f),
-  antenna_DOWN_correction(  configuration( ANT_SLAVE_DOWN)  / configuration( ANT_BASELENGTH)),
-  antenna_RIGHT_correction( configuration( ANT_SLAVE_RIGHT) / configuration( ANT_BASELENGTH)),
+  antenna_DOWN_correction(  configuration( ANT_SLAVE_DOWN)  / antenna_baselength()),
+  antenna_RIGHT_correction( configuration( ANT_SLAVE_RIGHT) / antenna_baselength()),
   heading_difference_AHRS_DGNSS(0.0f),
   cross_acc_correction(0.0f),
   magnetic_control_gain(1.0f),
@@ -156,8 +165,8 @@ AHRS_type::AHRS_type (float sampling_time)
 
 void AHRS_type::tune( void)
 {
-  antenna_DOWN_correction = configuration( ANT_SLAVE_DOWN)  / configuration( ANT_BASELENGTH);
-  antenna_RIGHT_correction = configuration( ANT_SLAVE_RIGHT) / configuration( ANT_BASELENGTH);
+  antenna_DOWN_correction = configuration( ANT_SLAVE_DOWN)  / antenna_baselength();
+  antenna_RIGHT_correction = configuration( ANT_SLAVE_RIGHT) / antenna_baselength();
 }
 
 void

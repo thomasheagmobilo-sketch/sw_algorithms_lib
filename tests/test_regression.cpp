@@ -49,8 +49,11 @@ public:
 // persistent_data.cpp and AHRS.cpp link against these, the sensor firmware provides them
 bool read_EEPROM_value( EEPROM_PARAMETER_ID, float &) { return true; } // parameter missing
 bool write_EEPROM_value( EEPROM_PARAMETER_ID, float) { return false; }
+static float baselength_override = NAN; // NaN: use the default
 float configuration( EEPROM_PARAMETER_ID id)
 {
+  if( id == ANT_BASELENGTH && baselength_override == baselength_override)
+    return baselength_override;
   const persistent_data_t * parameter = find_parameter_from_ID( id);
   return parameter ? parameter->default_value : 0.0f;
 }
@@ -294,6 +297,30 @@ static void test_AHRS_earth_rotation( void)
   check( AHRS_heading_drift_at_rest( -35.0f,  0.0f, 600.0f) < 0.05f, "AHRS: no heading drift at rest, southern hemisphere");
 }
 
+// the D-GNSS antenna base length can be set to 0 at run time (CAN)
+static void test_AHRS_zero_baselength( void)
+{
+  bool all_finite = true;
+  const float lengths[] = { 0.0f, 1.2f };
+  for( float length : lengths)
+    {
+      baselength_override = 1.0f;
+      AHRS_type ahrs( 0.01f);
+      baselength_override = length;
+      ahrs.tune();
+      ahrs.set_from_euler( 0.1f, 0.0f, 0.5f);
+      float3vector gyro, acc, mag, GNSS_acceleration;
+      acc[DOWN] = -9.81f;
+      for( unsigned i = 0; i < 100; ++i)
+	ahrs.update( gyro, acc, mag, mag, false, GNSS_acceleration, 0.5f, true, 0.0f);
+      eulerangle<float> e = ahrs.get_euler();
+      if( ! ( isfinite( e.roll) && isfinite( e.pitch) && isfinite( e.yaw)))
+	all_finite = false;
+    }
+  baselength_override = NAN;
+  check( all_finite, "AHRS: D-GNSS attitude finite with base length 0");
+}
+
 // feed a sine (amplitude relative to full scale) plus tiny noise for 3 s
 static microphone_record_t microphone_tone( float frequency, float amplitude, unsigned *records = 0)
 {
@@ -379,6 +406,7 @@ int main( void)
   test_parameter_names();
   test_CAN_packet_compare();
   test_AHRS_earth_rotation();
+  test_AHRS_zero_baselength();
   test_microphone_analysis();
 
   printf( "%u checks, %u failed\n", checks, failures);
