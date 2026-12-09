@@ -14,6 +14,7 @@
 #include "Linear_Least_Square_Fit.h"
 #include "ascii_support.h"
 #include "NMEA_format.h"
+#include "persistent_data.h"
 #include "abstract_EEPROM_storage.h"
 #include "flexible_log_file.h"
 #include "microphone_analysis.h"
@@ -41,6 +42,10 @@ public:
   bool open( char *) { return true; }
   bool close( void) { return true; }
 };
+
+// persistent_data.cpp links against these, the sensor firmware provides them
+bool read_EEPROM_value( EEPROM_PARAMETER_ID, float &) { return true; }
+bool write_EEPROM_value( EEPROM_PARAMETER_ID, float) { return false; }
 
 // ---- test helpers --------------------------------------------------------
 static unsigned checks = 0, failures = 0;
@@ -188,6 +193,46 @@ static void test_PLARS_bugs( void)
   check( strstr( buffer, "BAL,1.000*") != 0, "PLARS: ballast clipped");
 }
 
+// the lookup before the whole-name match: any parameter name that starts the line
+static const persistent_data_t * find_parameter_by_prefix( const char * line)
+{
+  for( unsigned i = 0; i < PERSISTENT_DATA_ENTRIES; ++i)
+    if( 0 == strncmp( PERSISTENT_DATA[i].mnemonic, line, strlen( PERSISTENT_DATA[i].mnemonic)))
+      return PERSISTENT_DATA + i;
+  return 0;
+}
+
+static void test_parameter_names( void)
+{
+  const char * separators[] = { "", " = 2.5", "=2.5", "\t= 2.5", "\r\n", "\n" };
+  bool all_found = true, same_as_before = true, longer_rejected = true;
+  for( unsigned i = 0; i < PERSISTENT_DATA_ENTRIES; ++i)
+    {
+      const persistent_data_t * parameter = PERSISTENT_DATA + i;
+      char line[64];
+      for( auto separator : separators)
+	{
+	  snprintf( line, sizeof line, "%s%s", parameter->mnemonic, separator);
+	  if( find_parameter_from_name( line) != parameter)
+	    all_found = false;
+	  if( find_parameter_from_name( line) != find_parameter_by_prefix( line))
+	    same_as_before = false;
+	}
+      const char * suffixes[] = { "x", "_2", "-a", "0 = 1" };
+      for( auto suffix : suffixes)
+	{
+	  snprintf( line, sizeof line, "%s%s", parameter->mnemonic, suffix);
+	  if( find_parameter_from_name( line) == parameter)
+	    longer_rejected = false;
+	}
+    }
+  check( all_found, "parameter names: every table entry found");
+  check( same_as_before, "parameter names: same result as the former prefix match for all table entries");
+  check( longer_rejected, "parameter names: a longer name does not match a shorter parameter");
+  char unknown[] = "Unknown_Param = 1";
+  check( find_parameter_from_name( unknown) == 0, "parameter names: unknown name");
+}
+
 // feed a sine (amplitude relative to full scale) plus tiny noise for 3 s
 static microphone_record_t microphone_tone( float frequency, float amplitude, unsigned *records = 0)
 {
@@ -270,6 +315,7 @@ int main( void)
   test_least_square_fit();
   test_ascii_formatting();
   test_PLARS_bugs();
+  test_parameter_names();
   test_microphone_analysis();
 
   printf( "%u checks, %u failed\n", checks, failures);

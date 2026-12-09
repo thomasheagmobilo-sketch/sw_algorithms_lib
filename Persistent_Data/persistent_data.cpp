@@ -96,11 +96,21 @@ bool ensure_EEPROM_parameter_integrity( void)
   return true;
 }
 
+static bool is_mnemonic_character( char c)
+{
+  return ( c >= 'A' && c <= 'Z') || ( c >= 'a' && c <= 'z') || ( c >= '0' && c <= '9') || c == '_' || c == '-';
+}
+
+//! find the parameter whose name starts the given line ("name = value")
+//! the whole name must match: "Vario_TC" does not match "Vario_TCx"
 const persistent_data_t * find_parameter_from_name( char * name)
 {
   for( const persistent_data_t *parameter = PERSISTENT_DATA; parameter < (PERSISTENT_DATA+PERSISTENT_DATA_ENTRIES); ++parameter )
-    if( 0 == strncmp( parameter->mnemonic, name, strlen( parameter->mnemonic)))
-      return parameter;
+    {
+      size_t length = strlen( parameter->mnemonic);
+      if( 0 == strncmp( parameter->mnemonic, name, length) && ! is_mnemonic_character( name[length]))
+	return parameter;
+    }
   return 0;
 }
 
