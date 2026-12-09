@@ -102,6 +102,32 @@ static void test_eeprom_file_system( void)
   check( corrupted.retrieve_data( ACCELEROMETER_CALIBRATION, 6, read_back), "EEPROM: newer entry still valid after corrupting an older one");
 }
 
+// corrupted flash must neither hang the boot nor make the EEPROM code leave its area
+static void test_eeprom_broken_chains( void)
+{
+  static uint32_t storage[512]; // area: the first 16 words, zeros behind it
+  EEPROM_file_system_node * nodes = (EEPROM_file_system_node *)storage;
+
+  // a node whose size points behind the area
+  memset( storage, 0, sizeof storage);
+  memset( storage, 0xff, 16 * sizeof( uint32_t));
+  EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> fs;
+  fs.set_memory_to_existing_data( storage, storage + 16);
+  fs.store_data( BOARD_ID, (uint8_t)42);
+  nodes[0].size = 200;
+  EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> oversized;
+  check( ! oversized.set_memory_to_existing_data( storage, storage + 16), "EEPROM: node behind the area reported");
+  check( oversized.get_remaining_space_words() == 0 && ! oversized.store_data( BOARD_ID, (uint8_t)1),
+	 "EEPROM: no writes behind the area");
+
+  // size 0 (the old walk looped forever)
+  memset( storage, 0xff, 16 * sizeof( uint32_t));
+  nodes[0].id = BOARD_ID;
+  nodes[0].size = 0;
+  EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> broken;
+  check( ! broken.set_memory_to_existing_data( storage, storage + 16), "EEPROM: node size 0 reported");
+}
+
 static void test_log_record_headers( void)
 {
   test_log_file_t log;
@@ -397,6 +423,7 @@ static void test_microphone_analysis( void)
 int main( void)
 {
   test_eeprom_file_system();
+  test_eeprom_broken_chains();
   test_log_record_headers();
   test_quaternion();
   test_normalize();

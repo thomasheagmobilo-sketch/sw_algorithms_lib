@@ -103,7 +103,11 @@ public:
   void setup_registry( void)
   {
     // correctly set used entries
-    for( EEPROM_file_system_node * node = head; node->id < size; node=node->next())
+    // stop at the end of the memory area and at broken sizes: corrupted
+    // flash made the walk loop forever (size 0) or leave the area
+    for( EEPROM_file_system_node * node = head;
+	 node < tail && node->id < size && node->size != 0 && node->size != ERASED_FLASH_BYTE;
+	 node=node->next())
       registry[node->id] = node;
   }
 
@@ -294,7 +298,7 @@ public:
   {
     for( EEPROM_file_system_node::ID_t id = 0; id < size; ++id)
       {
-	if( (registry[id] != 0) and (not node_is_consistent( registry[id])))
+	if( (registry[id] != 0) and ( (registry[id]->next() > tail) or (not node_is_consistent( registry[id]))))
 	    return false;
       }
 
@@ -392,8 +396,10 @@ private:
   {
     EEPROM_file_system_node * work = head;
 
-    while( (work->size != 0xff) && (work->size != 0x00))
+    while( (work < tail) && (work->size != 0xff) && (work->size != 0x00))
 	work = work->next();
+    if( work > tail) // the last node claims more than the area
+      work = tail;
 
     return work;
   }
