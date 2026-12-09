@@ -80,7 +80,12 @@ public:
 
 		//! formula from roenbaeck p34
 		_euler.roll  = ATAN2(  TWO * (e0*e1 + e2*e3) , e0*e0 - e1*e1 - e2*e2 + e3*e3 );
-		_euler.pitch = ASIN(   TWO * (e0*e2 - e3*e1));
+		datatype sine = TWO * (e0*e2 - e3*e1);
+		if( sine > ONE) // rounding near +-90 degrees would give NaN
+		  sine = ONE;
+		else if( sine < -ONE)
+		  sine = -ONE;
+		_euler.pitch = ASIN( sine);
 		_euler.yaw   = ATAN2(  TWO * (e0*e3 + e1*e2) , e0*e0 + e1*e1 - e2*e2 - e3*e3 );
 		return _euler;
 	}

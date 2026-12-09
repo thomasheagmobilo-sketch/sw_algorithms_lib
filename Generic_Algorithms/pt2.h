@@ -52,6 +52,11 @@ public:
 	}
 	void tune( basetype f_cutoff)
 	{
+		// outside 0 < f < 0.5 (a time constant of zero) the filter would produce NaN
+		if( ! (f_cutoff > ZERO))
+		  f_cutoff = (basetype) 0.0001;
+		else if( f_cutoff > (basetype) 0.49)
+		  f_cutoff = (basetype) 0.49;
 		basetype delta = SIN( M_PI * (DESIGN_FREQUENCY - f_cutoff)) / SIN( M_PI * (f_cutoff + DESIGN_FREQUENCY));
 		basetype a0x = A2 * SQR(delta) - A1 + ONE;
 		basetype a1x = -2.0 * delta * A2 + (SQR(delta) + ONE) * A1 - 2.0 * delta;

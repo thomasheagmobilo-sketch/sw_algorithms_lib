@@ -58,8 +58,10 @@ void angle_format ( double angle, char posc, char negc, char * &p, bool force_5_
   if (!pos)
     angle = -angle;
 
-  int degree = (int) angle;
-  double minutes = (angle - (double)degree) * 60.0;
+  // round once, in units of 1e-5 minutes, so that 59.999996' carries over
+  uint32_t total = (uint32_t) (angle * 6000000.0 + 0.5);
+  int degree = (int) (total / 6000000u);
+  uint32_t rest = total % 6000000u;
 
   // add 5th digit if requested
   if( force_5_digits)
@@ -72,15 +74,13 @@ void angle_format ( double angle, char posc, char negc, char * &p, bool force_5_
   *p++ = (char)(degree / 10 + '0');
   *p++ = (char)(degree % 10 + '0');
 
-  int min = (int) minutes;
+  int min = (int) (rest / 100000u);
   *p++ = (char)(min / 10 + '0');
   *p++ = (char)(min % 10 + '0');
 
   *p++ = '.';
 
-  minutes -= min;
-  minutes *= 100000;
-  min = (int) round(minutes);
+  min = (int) (rest % 100000u);
 
   p[4] = (char)(min % 10 + '0');
   min /= 10;

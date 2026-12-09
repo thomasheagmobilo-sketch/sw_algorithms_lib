@@ -13,6 +13,7 @@
 #include "NAV_tuning_parameters.h" // Linear_Least_Square_Fit.h needs it but does not include it
 #include "Linear_Least_Square_Fit.h"
 #include "ascii_support.h"
+#include "pt2.h"
 #include "NMEA_format.h"
 #include "persistent_data.h"
 #include "generic_CAN_driver.h"
@@ -425,6 +426,45 @@ static void test_microphone_analysis( void)
 	 "microphone: no aliasing into lower octaves");
 }
 
+void angle_format( double angle, char posc, char negc, char * &p, bool force_5_digits); // NMEA_format.cpp
+
+static void test_input_limits( void)
+{
+  char buffer[40];
+  char * p = buffer;
+  angle_format( 47.0166666, 'N', 'S', p, false); // 47 deg 0.999996 min
+  *p = 0;
+  check( strcmp( buffer, "4701.00000,N") == 0, "NMEA: minutes carry");
+
+  p = buffer;
+  angle_format( -11.9999999999, 'E', 'W', p, true);
+  *p = 0;
+  check( strcmp( buffer, "01200.00000,W") == 0, "NMEA: degree carry");
+
+  my_ftoa( buffer, INFINITY);
+  check( strcmp( buffer, "inf") == 0, "ascii: my_ftoa(inf) ends");
+  my_ftoa( buffer, NAN);
+  check( strcmp( buffer, "nan") == 0, "ascii: my_ftoa(nan)");
+  check( isinf( my_atof( "1e999999999")), "ascii: huge exponent ends");
+
+  pt2<float,float> filter( INFINITY); // time constant zero
+  check( isfinite( filter.respond( 1.0f)), "pt2: infinite cutoff");
+  filter.tune( 0.0f);
+  check( isfinite( filter.respond( 1.0f)), "pt2: zero cutoff");
+
+  unsigned bad = 0;
+  for( int i = -2000; i <= 2000; ++i)
+    for( int k = 0; k < 36; ++k)
+      {
+	quaternion<float> q;
+	q.from_euler( k * 0.1745f, (float)( M_PI / 2) + i * 1e-6f, k * 0.37f);
+	eulerangle<float> e = q;
+	if( ! isfinite( e.pitch))
+	  ++bad;
+      }
+  check( bad == 0, "quaternion: pitch finite near 90 degrees");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -440,6 +480,7 @@ int main( void)
   test_AHRS_earth_rotation();
   test_AHRS_zero_baselength();
   test_microphone_analysis();
+  test_input_limits();
 
   printf( "%u checks, %u failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

@@ -142,6 +142,14 @@ char * my_itoa( char * target, int value)
 
 char * my_ftoa( char * target, float value)
  {
+ 	if( ! __builtin_isfinite( value)) // the scaling loops below would not end
+ 	{
+ 		const char * text = __builtin_isnan( value) ? "nan" : (value > 0 ? "inf" : "-inf");
+ 		while( *text)
+ 		  *target++ = *text++;
+ 		*target=0;
+ 		return target;
+ 	}
  	if( value < 0.0f)
  	{
  		*target++='-';
@@ -252,7 +260,8 @@ float my_atof(const char* s)
             int e = 0;
             while (is_digit(*s))
               {
-                e = e * 10 + (*s - '0');
+                if (e < 100) // a float has no larger exponents, do not loop for ever
+                  e = e * 10 + (*s - '0');
                 ++s;
               }
 
