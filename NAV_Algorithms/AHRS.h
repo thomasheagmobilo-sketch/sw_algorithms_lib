@@ -76,11 +76,12 @@ public:
     update_magnetic_loop_gain (); // adapt to magnetic inclination
   }
 
+  //! earth rotation in the NED frame: points north and, on the northern hemisphere, up
   void set_earth_rotation (float latitude)
   {
     earth_rotation[NORTH] = COS( latitude) * OMEGA_EARTH;
     earth_rotation[EAST] = ZERO;
-    earth_rotation[DOWN] = SIN( latitude) * OMEGA_EARTH;
+    earth_rotation[DOWN] = - SIN( latitude) * OMEGA_EARTH;
   }
 
   //! update the AHRS taking the current measurement data

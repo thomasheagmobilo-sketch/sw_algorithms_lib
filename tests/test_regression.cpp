@@ -19,6 +19,8 @@
 #include "abstract_EEPROM_storage.h"
 #include "flexible_log_file.h"
 #include "microphone_analysis.h"
+#include "AHRS.h"
+#include "compass_calibrator_3D.h"
 
 // ---- environment stubs --------------------------------------------------
 EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> permanent_data_file;
@@ -44,9 +46,18 @@ public:
   bool close( void) { return true; }
 };
 
-// persistent_data.cpp links against these, the sensor firmware provides them
-bool read_EEPROM_value( EEPROM_PARAMETER_ID, float &) { return true; }
+// persistent_data.cpp and AHRS.cpp link against these, the sensor firmware provides them
+bool read_EEPROM_value( EEPROM_PARAMETER_ID, float &) { return true; } // parameter missing
 bool write_EEPROM_value( EEPROM_PARAMETER_ID, float) { return false; }
+float configuration( EEPROM_PARAMETER_ID id)
+{
+  const persistent_data_t * parameter = find_parameter_from_ID( id);
+  return parameter ? parameter->default_value : 0.0f;
+}
+static magnetic_calculation_data_t mag_calculation_data;
+compass_calibrator_3D_t compass_calibrator_3D( mag_calculation_data);
+compass_calibrator_3D_t external_compass_calibrator_3D( mag_calculation_data);
+void trigger_compass_calibrator_3D_calculation( bool) {}
 
 // ---- test helpers --------------------------------------------------------
 static unsigned checks = 0, failures = 0;
@@ -249,6 +260,40 @@ static void test_CAN_packet_compare( void)
   check( ! (c == CANpacket( 0x120, 15, 0x1122334455667789ull)), "CAN: DLC above 8 finds a difference");
 }
 
+// a sensor at rest on the ground measures only the earth rotation, which
+// the AHRS removes: without leveling or heading reference input the
+// attitude must not drift (update_blind() with no magnetic induction)
+static float AHRS_heading_drift_at_rest( float latitude_deg, float heading_deg, float seconds)
+{
+  const float latitude = latitude_deg * M_PI_F / 180.0f;
+  AHRS_type ahrs( 0.01f);
+  ahrs.set_earth_rotation( latitude);
+  ahrs.set_from_euler( 0.0f, 0.0f, heading_deg * M_PI_F / 180.0f);
+
+  // earth rotation in NED: points north and up
+  float3vector earth_rotation_nav;
+  earth_rotation_nav[NORTH] = OMEGA_EARTH * COS( latitude);
+  earth_rotation_nav[EAST]  = ZERO;
+  earth_rotation_nav[DOWN]  = - OMEGA_EARTH * SIN( latitude);
+  float3vector gyro = ahrs.get_body2nav().reverse_map( earth_rotation_nav);
+
+  float3vector acc, mag;
+  acc[DOWN] = -9.81f;
+  for( unsigned i = 0; i < (unsigned)( seconds * 100.0f); ++i)
+    ahrs.update_blind( gyro, acc, mag, 0.0f);
+
+  float drift = ahrs.get_euler().yaw - heading_deg * M_PI_F / 180.0f;
+  return fabsf( drift) * 180.0f / M_PI_F;
+}
+
+static void test_AHRS_earth_rotation( void)
+{
+  // 2 * OMEGA_EARTH * sin( 50 deg) would give 3.8 deg in 10 minutes
+  check( AHRS_heading_drift_at_rest(  50.0f,  0.0f, 600.0f) < 0.05f, "AHRS: no heading drift at rest, north");
+  check( AHRS_heading_drift_at_rest(  50.0f, 90.0f, 600.0f) < 0.05f, "AHRS: no heading drift at rest, east");
+  check( AHRS_heading_drift_at_rest( -35.0f,  0.0f, 600.0f) < 0.05f, "AHRS: no heading drift at rest, southern hemisphere");
+}
+
 // feed a sine (amplitude relative to full scale) plus tiny noise for 3 s
 static microphone_record_t microphone_tone( float frequency, float amplitude, unsigned *records = 0)
 {
@@ -333,6 +378,7 @@ int main( void)
   test_PLARS_bugs();
   test_parameter_names();
   test_CAN_packet_compare();
+  test_AHRS_earth_rotation();
   test_microphone_analysis();
 
   printf( "%u checks, %u failed\n", checks, failures);
