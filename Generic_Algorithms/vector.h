@@ -31,6 +31,10 @@
 
 #include "embedded_math.h"
 
+#ifndef EPSILON // not every embedded_math.h defines it (e.g. the SIL simulator)
+#define EPSILON 1e-12f
+#endif
+
 template <class datatype, int size> class matrix;
 template <class datatype> class quaternion;
 
