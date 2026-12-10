@@ -122,7 +122,14 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
   p.id=CAN_Id_Atmosphere;
   // with the "QNH-delta" correction, as the altitude in the NMEA output:
   // inverse of atmosphere_t::get_negative_pressure_altitude()
-  p.data_f[0] = 101325.0f * powf( 1.0f - x.pressure_altitude / 44330.77f, 5.255877f);
+  // limited base: a domain error or underflow makes powf() write errno, which
+  // the unprivileged CAN task of the sensor must not
+  float base = 1.0f - x.pressure_altitude / 44330.77f;
+  if( not( base > 0.01f))
+    base = 0.01f;
+  else if( base > 2.0f)
+    base = 2.0f;
+  p.data_f[0] = 101325.0f * powf( base, 5.255877f);
   p.data_f[1] = x.air_density;
   CAN_send(p, 1);
 
