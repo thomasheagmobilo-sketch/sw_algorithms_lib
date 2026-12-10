@@ -263,6 +263,13 @@ public:
     coordinates.sat_fix_type = SAT_FIX_NONE;
   }
 
+  //! for a heading receiver that went silent, call with the data locked
+  void clear_heading( void)
+  {
+    coordinates.sat_fix_type &= ~SAT_HEADING;
+    coordinates.relPosHeading = 0.0f;
+  }
+
 private:
   D_GNSS_coordinates_t &coordinates;
 #if SUPPORT_D_GNSS_ACCURACY
