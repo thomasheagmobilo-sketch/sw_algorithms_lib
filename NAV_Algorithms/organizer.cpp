@@ -118,9 +118,9 @@ void organizer_t::fine_tune_sensor_orientation( const vector_average_collection_
 
   quaternion<float> q_present_setting;
   q_present_setting.from_euler (
-	configuration (SENS_TILT_ROLL),
-	configuration (SENS_TILT_PITCH),
-	configuration (SENS_TILT_YAW));
+	plausible_configuration (SENS_TILT_ROLL, -1000.0f, 1000.0f, 0.0f),
+	plausible_configuration (SENS_TILT_PITCH, -1000.0f, 1000.0f, 0.0f),
+	plausible_configuration (SENS_TILT_YAW, -1000.0f, 1000.0f, 0.0f));
 
   quaternion <float> q_sensor_orientation_corrected;
   q_sensor_orientation_corrected = q_observed_correction * q_present_setting;

@@ -54,7 +54,8 @@ public:
 	void tune( basetype f_cutoff)
 	{
 		// outside 0 < f < 0.5 (a time constant of zero) the filter would produce NaN
-		if( ! (f_cutoff > ZERO))
+		// below about 0.0001 the float coefficients degenerate into a division by zero
+		if( ! (f_cutoff >= (basetype) 0.0001))
 		  f_cutoff = (basetype) 0.0001;
 		else if( f_cutoff > (basetype) 0.49)
 		  f_cutoff = (basetype) 0.49;

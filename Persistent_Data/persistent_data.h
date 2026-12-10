@@ -111,6 +111,14 @@ inline float time_constant( EEPROM_PARAMETER_ID id, float minimum)
     return minimum;
   return value > 1000.0f ? 1000.0f : value;
 }
+//! A stored value outside its plausible range (typing mistake in the config
+//! file, wrong CAN frame) is replaced: e.g. a QNH typed as "QNH-delta" made
+//! the air density negative and reset the sensor again and again.
+inline float plausible_configuration( EEPROM_PARAMETER_ID id, float minimum, float maximum, float replacement)
+{
+  float value = configuration( id);
+  return (value >= minimum && value <= maximum) ? value : replacement;
+}
 bool write_EEPROM_value( EEPROM_PARAMETER_ID id, float value);
 bool read_EEPROM_value( EEPROM_PARAMETER_ID id, float &value);
 bool ensure_EEPROM_parameter_integrity(void);

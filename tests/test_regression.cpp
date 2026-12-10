@@ -84,6 +84,9 @@ void signal_logger_event( uint32_t) {}
 
 float configuration( EEPROM_PARAMETER_ID id)
 {
+  if( ( id == QNH_OFFSET || id == PITOT_OFFSET || id == PITOT_SPAN)
+      && fake_present[ (uint8_t)id])
+    return fake_value[ (uint8_t)id];
   if( ( id == SENS_TILT_ROLL || id == SENS_TILT_PITCH || id == SENS_TILT_YAW)
       && fake_present[ (uint8_t)id])
     return fake_value[ (uint8_t)id];
@@ -1203,6 +1206,60 @@ static void test_vario_start_in_flight( void)
   delete vario;
 }
 
+// invalid, divide by zero, overflow: the firmware traps them as a crash
+static bool fpu_error_seen( void)
+{
+#ifdef __arm__
+  uint32_t fpscr;
+  __asm volatile( "vmrs %0, fpscr" : "=r"( fpscr));
+  return (fpscr & 0x07u) != 0;
+#else
+  return fetestexcept( FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW) != 0;
+#endif
+}
+
+static void set_setting( EEPROM_PARAMETER_ID id, float value)
+{
+  fake_present[ (uint8_t)id] = true;
+  fake_value[ (uint8_t)id] = value;
+}
+
+// settings are stored unchecked from the config file and CAN
+static void test_implausible_settings( void)
+{
+  static const struct { EEPROM_PARAMETER_ID id; float value; } nonsense[] =
+    {
+      { QNH_OFFSET, 101325.0f }, // QNH typed instead of the difference
+      { QNH_OFFSET, -3e38f },
+      { PITOT_SPAN, 3e38f },
+      { PITOT_OFFSET, -3e38f },
+      { SENS_TILT_ROLL, 1e30f },
+      { SENS_TILT_YAW, -3e38f },
+    };
+  bool clean = true;
+  for( unsigned i = 0; i < sizeof( nonsense) / sizeof( nonsense[0]); ++i)
+    {
+      set_setting( nonsense[i].id, nonsense[i].value);
+      static organizer_t organizer;
+      clear_underflow(); // clears all flags
+      organizer.initialize_before_measurement();
+      organizer.on_new_pressure_data( 85400.0f, 500.0f);
+      organizer.on_new_pressure_data( 20000.0f, 2000.0f);
+      if( fpu_error_seen())
+	{
+	  printf( "  setting %u value %g: FPU error\n", (unsigned)nonsense[i].id, nonsense[i].value);
+	  clean = false;
+	}
+      fake_present[ (uint8_t)nonsense[i].id] = false;
+    }
+  check( clean, "settings: implausible values cause no FPU error");
+
+  clear_underflow();
+  pt2<float,float> tiny( 1.2e-38f), slow( 1e-5f);
+  float output = tiny.respond( 1.0f) + slow.respond( 1.0f);
+  check( ! fpu_error_seen() && __builtin_isfinite( output), "filter: tiny cutoff frequency");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -1243,6 +1300,7 @@ int main( void)
   test_wind_with_dead_sensors();
   test_filter_retune();
   test_vario_start_in_flight();
+  test_implausible_settings();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);

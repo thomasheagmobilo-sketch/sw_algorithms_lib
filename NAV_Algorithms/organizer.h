@@ -87,9 +87,9 @@ public:
 
   void tune_pressure_gauges( void)
   {
-    pitot_offset= configuration (PITOT_OFFSET);
-    pitot_span 	= configuration (PITOT_SPAN);
-    QNH_offset	= configuration (QNH_OFFSET);
+    pitot_offset= plausible_configuration (PITOT_OFFSET, -10000.0f, 10000.0f, 0.0f); // Pa
+    pitot_span 	= plausible_configuration (PITOT_SPAN, 0.5f, 2.0f, 1.0f);
+    QNH_offset	= plausible_configuration (QNH_OFFSET, -10000.0f, 10000.0f, 0.0f); // Pa
   }
 
 //! initialization of the AHRS taking configuration data
@@ -98,9 +98,9 @@ public:
     tune_pressure_gauges();
 
     quaternion<float> q;
-    q.from_euler (configuration (SENS_TILT_ROLL),
-		  configuration (SENS_TILT_PITCH),
-		  configuration (SENS_TILT_YAW));
+    q.from_euler (plausible_configuration (SENS_TILT_ROLL, -1000.0f, 1000.0f, 0.0f),
+		  plausible_configuration (SENS_TILT_PITCH, -1000.0f, 1000.0f, 0.0f),
+		  plausible_configuration (SENS_TILT_YAW, -1000.0f, 1000.0f, 0.0f));
     float3matrix previous_mapping = sensor_mapping;
     q.get_rotation_matrix (sensor_mapping);
     if( sensor_mapping_valid)
