@@ -1020,6 +1020,62 @@ static void test_orientation_setup_commands( void)
   delete organizer;
 }
 
+// straight flight north at 30 m/s in 5 m/s of cross wind
+static void cruise( navigator_t &navigator, unsigned seconds, float pitot, bool fix, uint32_t &ms)
+{
+  float3vector acc, gyro, mag;
+  acc[2] = -9.81f;
+  mag[0] = 0.45f; mag[2] = 0.89f;
+  for( unsigned i = 0; i < seconds * 100; ++i)
+    {
+      navigator.update_pressure( 90000.0f);
+      navigator.update_pitot( pitot);
+      if( i % 10 == 0)
+	{
+	  D_GNSS_coordinates_t c = {};
+	  ms += 100;
+	  c.minute = ms / 60000; c.second = ms / 1000 % 60; c.nano = ( ms % 1000) * 1000000;
+	  // gentle speed changes: flight is only detected with some energy exchange
+	  c.velocity[0] = 30.0f + 2.0f * sinf( (float)( ms % 600000) * 0.0005f); c.velocity[1] = 5.0f;
+	  c.GNSS_MSL_altitude = 1000.0f;
+	  c.sat_fix_type = fix ? SAT_FIX : 0;
+	  navigator.update_GNSS_data( c);
+	}
+      navigator.update_at_100Hz( acc, mag, gyro, mag, false);
+      if( i % 10 == 0)
+	navigator.update_at_10Hz();
+    }
+}
+
+static float wind_speed( navigator_t &navigator)
+{
+  state_vector_t d = {};
+  navigator.report_data( d);
+  return d.user_wind.abs();
+}
+
+static void test_wind_with_dead_sensors( void)
+{
+  navigator_t * navigator = new navigator_t;
+  navigator->tune();
+  navigator->set_attitude( 0.0f, 0.0f, 0.0f);
+  uint32_t ms = 36000000;
+  const float pitot = 500.0f; // about 29 m/s indicated
+  cruise( *navigator, 120, pitot, true, ms);
+  float before = wind_speed( *navigator);
+  check( before > 2.0f && before < 12.0f, "wind: found in straight flight");
+  check( navigator->is_airborne(), "wind test: flight detected");
+  cruise( *navigator, 60, 0.0f, true, ms);
+  float blocked = wind_speed( *navigator);
+  check( fabsf( blocked - before) < 2.0f, "wind: kept with a dead pitot");
+  cruise( *navigator, 60, pitot, false, ms);
+  float no_fix = wind_speed( *navigator);
+  check( fabsf( no_fix - blocked) < 2.0f, "wind: kept without a GNSS fix");
+  printf( "  wind %.1f, dead pitot %.1f, no fix %.1f m/s\n",
+	  (double)before, (double)blocked, (double)no_fix);
+  delete navigator;
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -1056,6 +1112,7 @@ int main( void)
   test_time_constants();
   test_AHRS_circling_without_GNSS();
   test_orientation_setup_commands();
+  test_wind_with_dead_sensors();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);
