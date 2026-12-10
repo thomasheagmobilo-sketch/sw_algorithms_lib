@@ -150,6 +150,8 @@ void microphone_analysis_t::reset (void)
 {
   settling = MIC_SETTLING_SAMPLES;
   dc_x1 = dc_y1 = 0.0f;
+  previous_raw = 0;
+  repeated_samples = 0;
   for (unsigned octave = 0; octave < MIC_OCTAVES - 1; ++octave)
     decimator_phase[octave] = false;
   clear_accumulators ();
@@ -171,17 +173,16 @@ void microphone_analysis_t::clear_accumulators (void)
     octave_count[octave] = 0;
 }
 
-bool microphone_analysis_t::update (int32_t raw)
+void microphone_analysis_t::filter_sample (int32_t raw, bool accumulate, float &hp, float &enl)
 {
   float x = (float) raw * (1.0f / 2147483648.0f);
 
   // DC blocker, corner ~2.5 Hz: keeps the 25 Hz band unattenuated
-  float hp = x - dc_x1 + 0.998f * dc_y1;
+  hp = x - dc_x1 + 0.998f * dc_y1;
   dc_x1 = x;
   dc_y1 = hp;
 
-  float enl = ENL_stage[1].filter (ENL_stage[0].filter (hp));
-  bool accumulate = (settling == 0);
+  enl = ENL_stage[1].filter (ENL_stage[0].filter (hp));
 
   // octave filter bank: three bands per octave, then low-pass and keep
   // every second sample for the next lower octave
@@ -206,6 +207,23 @@ bool microphone_analysis_t::update (int32_t raw)
       if (decimator_phase[octave])
 	break;
     }
+}
+
+bool microphone_analysis_t::update (int32_t raw)
+{
+  if (raw != previous_raw)
+    {
+      previous_raw = raw;
+      repeated_samples = 0;
+    }
+  else if (repeated_samples < MIC_STUCK_SAMPLES)
+    ++repeated_samples;
+
+  // a stuck line: leave the filters as they are, but keep the records coming
+  float hp = 0.0f, enl = 0.0f;
+  bool accumulate = (settling == 0);
+  if (repeated_samples < MIC_STUCK_SAMPLES)
+    filter_sample (raw, accumulate, hp, enl);
 
   if ( ! accumulate)
     {

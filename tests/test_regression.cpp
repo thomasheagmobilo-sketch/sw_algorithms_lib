@@ -6,6 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdint.h>
+#include <fenv.h>
 
 #include "embedded_math.h"
 #include "float3matrix.h"
@@ -415,6 +416,81 @@ static microphone_record_t microphone_tone( float frequency, float amplitude, un
   if( records)
     *records = n_records;
   return analysis.get_record();
+}
+
+static void test_microphone_analysis( void);
+
+// the firmware traps FPU underflow and treats it as a crash
+static void clear_underflow( void)
+{
+#ifdef __arm__
+  uint32_t fpscr;
+  __asm volatile( "vmrs %0, fpscr" : "=r"( fpscr));
+  __asm volatile( "vmsr fpscr, %0" :: "r"( fpscr & ~0x9fu));
+#else
+  feclearexcept( FE_ALL_EXCEPT);
+#endif
+}
+
+static bool underflow_seen( void)
+{
+#ifdef __arm__
+  uint32_t fpscr;
+  __asm volatile( "vmrs %0, fpscr" : "=r"( fpscr));
+  return (fpscr & 0x08u) != 0;
+#else
+  return fetestexcept( FE_UNDERFLOW) != 0;
+#endif
+}
+
+static void feed_noise( microphone_analysis_t &analysis, unsigned samples)
+{
+  static uint32_t random = 4711;
+  for( unsigned i = 0; i < samples; ++i)
+    {
+      random = random * 1664525u + 1013904223u;
+      analysis.update( (int32_t)( random & 0xffffff00u) / 256);
+    }
+}
+
+static void feed_constant( microphone_analysis_t &analysis, int32_t value, unsigned samples)
+{
+  for( unsigned i = 0; i < samples; ++i)
+    analysis.update( value);
+}
+
+// a broken microphone or data wire delivers constant samples
+static void test_microphone_stuck_line( void)
+{
+  static const int32_t stuck[] = { 0, -1, -256, 0x7fffff00, INT32_MIN };
+  bool underflow = false, reported = true;
+
+  for( unsigned i = 0; i < sizeof( stuck) / sizeof( stuck[0]); ++i)
+    for( unsigned cold = 0; cold < 2; ++cold)
+      {
+	microphone_analysis_t analysis;
+	clear_underflow();
+	if( ! cold)
+	  feed_noise( analysis, 16000);
+	feed_constant( analysis, stuck[i], 30 * 8000);
+	underflow = underflow || underflow_seen();
+	reported = reported && analysis.get_ENL() == ENL_UNSERVICEABLE
+	    && (analysis.get_record().status & MIC_STATUS_NO_SIGNAL);
+      }
+  check( ! underflow, "microphone: constant samples cause no FPU underflow");
+  check( reported, "microphone: constant samples reported as 000");
+
+  microphone_analysis_t analysis;
+  clear_underflow();
+  for( unsigned i = 0; i < 20; ++i) // loose contact
+    {
+      feed_noise( analysis, 2000);
+      feed_constant( analysis, 0, 12000);
+    }
+  check( ! underflow_seen(), "microphone: loose contact causes no FPU underflow");
+  feed_noise( analysis, 8000);
+  check( analysis.get_record().status == 0 && analysis.get_ENL() > ENL_BASELINE,
+	 "microphone: works again after a stuck line");
 }
 
 static void test_microphone_analysis( void)
@@ -1157,6 +1233,7 @@ int main( void)
   test_AHRS_earth_rotation();
   test_AHRS_zero_baselength();
   test_microphone_analysis();
+  test_microphone_stuck_line();
   test_input_limits();
   test_induction_model();
   test_density_limits();

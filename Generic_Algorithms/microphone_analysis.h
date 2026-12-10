@@ -32,6 +32,10 @@
 #define MIC_SAMPLE_RATE_HZ		8000.0f
 #define MIC_RECORD_SAMPLES		2000	// one record every 250 ms
 #define MIC_SETTLING_SAMPLES		4000	// microphone start-up and filter transients
+// This many identical samples in a row: the line is stuck, stop filtering.
+// Filters fed with a constant run into FPU underflow, which the sensor
+// firmware treats as a crash.
+#define MIC_STUCK_SAMPLES		800	// 100 ms
 
 #define ENL_CENTER_FREQUENCY_HZ		150.0f	// IGC: peak sensitivity 100..200 Hz
 #define ENL_FILTER_Q			1.2f	// per stage, two identical stages
@@ -145,6 +149,7 @@ public:
 
 private:
   void clear_accumulators (void);
+  void filter_sample (int32_t raw, bool accumulate, float &hp, float &enl);
   void finish_record (void);
 
   // Octave o (0 = highest) runs at MIC_SAMPLE_RATE_HZ / 2^o: each
@@ -157,6 +162,8 @@ private:
   uint32_t record_count;
   unsigned settling;
   float dc_x1, dc_y1;
+  int32_t previous_raw;
+  unsigned repeated_samples;
   unsigned count;
   unsigned octave_count[MIC_OCTAVES];
   int32_t raw_min, raw_max;
