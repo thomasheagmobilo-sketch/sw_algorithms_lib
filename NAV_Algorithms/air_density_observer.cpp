@@ -73,6 +73,15 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
       return air_data;
     }
 
+  // discard a physically impossible density (e.g. climb and glide in one band)
+  float measured_density = 100.0f * (float)(result.slope) * - RECIP_GRAVITY;
+  if( not( (measured_density > 0.3f) && (measured_density < 1.5f)))
+    {
+      max_altitude = min_altitude = GNSS_altitude;
+      density_QFF_calculator.reset();
+      return air_data;
+    }
+
   air_data.QFF = (float)(result.y_offset);
   float density = 100.0f * (float)(result.slope) * - RECIP_GRAVITY;
 

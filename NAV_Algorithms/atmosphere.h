@@ -73,6 +73,11 @@ public:
 	  {
 	    GNSS_altitude_based_density = get_std_density( GNSS_altitude) * density_correction_factor;
 	  }
+	// an extrapolated fit must not give a density that leads to NaN airspeed
+	if( not( GNSS_altitude_based_density > 0.3f))
+	  GNSS_altitude_based_density = 0.3f;
+	else if( GNSS_altitude_based_density > 1.5f)
+	  GNSS_altitude_based_density = 1.5f;
 	GNSS_altitude_based_density_available = true;
       }
     else
