@@ -38,6 +38,8 @@ typedef int64_t measurement_type; // signed: airfields below sea level
 #define MINIMUM_ALTITUDE_RANGE		250.0f
 #define MAXIMUM_ALTITUDE_RANGE		500.0f
 #define AIR_DENSITY_DECIMATION		20
+#define GROUND_WINDOW			100 // samples
+#define GROUND_ALTITUDE_BAND		50.0f
 #define MIN_DENSITY_CORRECTION		0.8f
 #define MAX_DENSITY_CORRECTION		1.2f
 
@@ -69,7 +71,9 @@ public:
     altitude_trigger( ALTITUDE_TRIGGER_HYSTERESIS),
     decimation_counter( 20),
     altitude_decimation_filter( 1.0f / AIR_DENSITY_DECIMATION * 0.25f),
-    pressure_decimation_filter( 1.0f / AIR_DENSITY_DECIMATION * 0.25f)
+    pressure_decimation_filter( 1.0f / AIR_DENSITY_DECIMATION * 0.25f),
+    window_min( ZERO),
+    window_max( ZERO)
   {
   }
   air_data_result feed_metering( float pressure, float MSL_altitude);
@@ -79,9 +83,29 @@ public:
     altitude_trigger.initialize(altitude);
     min_altitude = max_altitude = altitude;
     density_QFF_calculator.reset();
+    recent_data.reset();
+  }
+
+  //! To be called while standing. The pressure changes during hours of waiting,
+  //! old samples must not become part of the first measurement of a flight: keep
+  //! the last GROUND_WINDOW .. 2 * GROUND_WINDOW samples only. Not by a reset,
+  //! a short flight would not collect enough samples for a measurement any more
+  void refresh_on_ground( float altitude)
+  {
+    if( recent_data.get_count() < GROUND_WINDOW)
+      return;
+    if( window_max - window_min < GROUND_ALTITUDE_BAND) // not climbing unnoticed
+      {
+	density_QFF_calculator = recent_data;
+	min_altitude = window_min;
+	max_altitude = window_max;
+	altitude_trigger.initialize( altitude);
+      }
+    recent_data.reset();
   }
 private:
   linear_least_square_fit< measurement_type, evaluation_type> density_QFF_calculator;
+  linear_least_square_fit< measurement_type, evaluation_type> recent_data;
   linear_least_square_fit< float, float> density_over_altitude_fit;
     float min_altitude;
     float max_altitude;
@@ -89,6 +113,8 @@ private:
     unsigned decimation_counter;
     pt2 <float, float> altitude_decimation_filter;
     pt2 <float, float> pressure_decimation_filter;
+    float window_min;
+    float window_max;
 };
 
 #endif /* AIR_DENSITY_OBSERVER_H_ */

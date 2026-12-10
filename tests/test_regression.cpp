@@ -1357,12 +1357,14 @@ static void test_implausible_settings( void)
 }
 
 // a dead magnetometer axis gives a column of zeros after a row exchange
-static float ISA_pressure( float h) { return 101325.0f * powf( 1.0f - 2.25577e-5f * h, 5.25588f); }
-static float ISA_density( float h) { return ISA_pressure( h) / ( 287.058f * ( 288.15f - 0.0065f * h)); }
+// a warm day (+15 K): a flight without any density measurement stays 5 % off
+static float warm_pressure( float h) { return 101325.0f * powf( 1.0f - 0.0065f * h / 303.15f, 5.25588f); }
+static float warm_density( float h) { return warm_pressure( h) / ( 287.058f * ( 303.15f - 0.0065f * h)); }
 
-// three hours on the airfield while the pressure falls 3 hPa, then a climb: the
-// first density measurement of the flight must not contain the ground data
-static void test_density_after_long_wait( void)
+//! wait on the airfield at 400 m while the pressure changes by drift_Pa, then
+//! climb and optionally glide back. @return relative density error at the end
+static float density_error_after_flight( unsigned wait_seconds, float drift_Pa,
+					 float climb_rate, float top, float sink_rate)
 {
   navigator_t * navigator = new navigator_t;
   navigator->tune();
@@ -1371,23 +1373,30 @@ static void test_density_after_long_wait( void)
   float3vector acc, gyro, mag;
   acc[2] = -9.81f;
   mag[0] = 0.45f; mag[2] = 0.89f;
-  const unsigned ground = 3 * 3600 * 10, climb = 400 * 10; // 10 Hz ticks
+  const unsigned ground = wait_seconds * 10; // 10 Hz ticks
   float altitude = 400.0f, drift = 0.0f;
+  bool descending = false, airborne_at_the_airfield = false;
   uint32_t ms = 36000000;
-  bool airborne_at_the_airfield = false;
-  for( unsigned tick = 0; tick < ground + climb; ++tick)
+  for( unsigned tick = 0; tick < ground + 20000; ++tick)
     {
       bool flying = tick >= ground;
+      float rate = 0.0f;
       if( flying)
-	altitude += 0.2f;
+	{
+	  descending = descending || altitude >= top;
+	  rate = descending ? -sink_rate : climb_rate;
+	  altitude += 0.1f * rate;
+	  if( descending && ( sink_rate == 0.0f || altitude <= 420.0f))
+	    break;
+	}
       else
-	drift = -300.0f * (float)tick / (float)ground;
-      float pressure = ISA_pressure( altitude) + drift;
+	drift = drift_Pa * (float)tick / (float)ground;
+      float pressure = warm_pressure( altitude) + drift;
       D_GNSS_coordinates_t c = {};
       ms += 100;
       c.hour = ms / 3600000; c.minute = ms / 60000 % 60; c.second = ms / 1000 % 60; c.nano = ( ms % 1000) * 1000000;
       c.velocity[0] = flying ? 30.0f + 2.0f * sinf( (float)( ms % 600000) * 0.0005f) : 0.0f;
-      c.velocity[2] = flying ? -2.0f : 0.0f;
+      c.velocity[2] = -rate;
       c.GNSS_MSL_altitude = altitude;
       c.sat_fix_type = SAT_FIX;
       navigator->update_GNSS_data( c);
@@ -1404,11 +1413,22 @@ static void test_density_after_long_wait( void)
     }
   state_vector_t d = {};
   navigator->report_data( d);
-  float error = d.air_density / ISA_density( altitude) - 1.0f;
-  printf( "  density error after the wait %.1f %% at %.0f m\n", (double)( 100.0f * error), (double)altitude);
-  check( navigator->is_airborne() && not airborne_at_the_airfield, "density wait: take-off detected");
-  check( fabsf( error) < 0.015f, "density: ground data dropped at take-off");
+  check( navigator->is_airborne() && not airborne_at_the_airfield, "density test: take-off detected");
+  float error = d.air_density / warm_density( altitude) - 1.0f;
   delete navigator;
+  return error;
+}
+
+static void test_density_measurement_around_takeoff( void)
+{
+  // three hours of waiting, pressure falls 3 hPa, climb to 1200 m
+  float waited = density_error_after_flight( 3 * 3600, -300.0f, 2.0f, 1200.0f, 0.0f);
+  // winch launch to 780 m and straight glide down: still has to be measured
+  float winch = density_error_after_flight( 600, 0.0f, 10.0f, 780.0f, 1.5f);
+  printf( "  density error: after waiting %.1f %%, winch circuit %.1f %%\n",
+	  (double)( 100.0f * waited), (double)( 100.0f * winch));
+  check( fabsf( waited) < 0.015f, "density: old ground data not in the first measurement");
+  check( fabsf( winch) < 0.025f, "density: a winch circuit still gets a measurement");
 }
 
 static void test_singular_matrix( void)
@@ -1468,7 +1488,7 @@ int main( void)
   test_filter_retune();
   test_vario_start_in_flight();
   test_implausible_settings();
-  test_density_after_long_wait();
+  test_density_measurement_around_takeoff();
   test_singular_matrix();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 

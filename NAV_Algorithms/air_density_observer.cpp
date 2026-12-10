@@ -38,6 +38,15 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
   decimation_counter = AIR_DENSITY_DECIMATION;
 
   density_QFF_calculator.add_value( GNSS_altitude * 100.0f, pressure);
+  if( recent_data.get_count() == 0)
+    window_min = window_max = GNSS_altitude;
+  else if( GNSS_altitude > window_max)
+    window_max = GNSS_altitude;
+  else if( GNSS_altitude < window_min)
+    window_min = GNSS_altitude;
+  recent_data.add_value( GNSS_altitude * 100.0f, pressure);
+  if( recent_data.get_count() >= 2 * GROUND_WINDOW) // in flight: nobody empties it
+    recent_data.reset();
 
   // initial range setup
   if( min_altitude == ZERO)

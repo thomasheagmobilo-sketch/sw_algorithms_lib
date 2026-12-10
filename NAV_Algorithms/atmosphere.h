@@ -87,6 +87,10 @@ public:
   {
     air_density_observer.initialize(altitude);
   }
+  void refresh_density_metering_on_ground( float altitude)
+  {
+    air_density_observer.refresh_on_ground( altitude);
+  }
   void set_pressure( float p_abs)
   {
     pressure = p_abs;

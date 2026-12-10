@@ -199,13 +199,10 @@ bool navigator_t::update_at_10Hz ()
       if( IAS > AIRBORNE_TRIGGER_SPEED)
 	++ airborne_criteria_fulfilled;
 
-      bool was_airborne = airborne_detector.is_airborne();
       airborne_detector.report_to_be_airborne( airborne_criteria_fulfilled);
-      // The density measurement is fed on the ground as well. Drop that at
-      // take-off: after hours of waiting the pressure has changed, and the first
-      // measurement of the flight was off by up to 6 %
-      if( airborne_detector.is_airborne() && not was_airborne && variometer.GNSS_altitude_is_current())
-	atmosphere.initialize( variometer.get_filtered_GNSS_altitude());
+      // the density measurement is fed on the ground as well (organizer_t)
+      if( not airborne_detector.is_airborne() && variometer.GNSS_altitude_is_current())
+	atmosphere.refresh_density_metering_on_ground( variometer.get_filtered_GNSS_altitude());
       if( airborne_detector.detect_just_landed())
 	landing_detected_here = true;
 
