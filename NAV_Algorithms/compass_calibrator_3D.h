@@ -80,7 +80,16 @@ public:
       float mag_disturbance);
 
 float3vector calibrate( const float3vector &induction);
+
+  //! false for matrices a stuck or dead magnetometer produces (NaN, huge, or collapsed)
+  static bool is_plausible( const float * p);
   bool calculate( void);
+  //! true once the parameters come from a measurement, not from the sensor orientation
+  bool is_measured( void) const
+  {
+    return calibration_status == INITIAL || calibration_status == REGULAR;
+  }
+
   bool available( void) const
   {
     return buffer_used_for_calibration != INVALID;

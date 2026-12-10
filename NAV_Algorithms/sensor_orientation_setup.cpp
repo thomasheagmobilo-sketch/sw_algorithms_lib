@@ -35,6 +35,9 @@
 
     bool parameters_available = permanent_data_file.retrieve_data( MAG_SENSOR_XFER_MATRIX, 12, compass_calibrator_3d_data);
 
+    if( parameters_available && not compass_calibrator_3D_t::is_plausible( compass_calibrator_3d_data))
+      parameters_available = false; // stored by an earlier firmware from a defective measurement
+
     if( not parameters_available) // use sensor orientation data as a first approximation for the sensor transfer matrix
 	{
 	  float roll, pitch, yaw;
@@ -68,7 +71,7 @@
     compass_calibrator_3D.set_current_parameters( compass_calibrator_3d_data, using_orientation_defaults);
 
     parameters_available = permanent_data_file.retrieve_data( EXT_MAG_SENSOR_XFER_MATRIX, 12, compass_calibrator_3d_data);
-    if( parameters_available)
+    if( parameters_available && compass_calibrator_3D_t::is_plausible( compass_calibrator_3d_data))
 	external_compass_calibrator_3D.set_current_parameters( compass_calibrator_3d_data);
 
   }

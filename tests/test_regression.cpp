@@ -548,12 +548,70 @@ static void test_eeprom_power_cut_swap( void)
   check( complete, "EEPROM: a power cut during a page swap loses nothing");
 }
 
+// a stuck or dead magnetometer must not produce (and store) a calibration matrix
+static float calibrate_circle( compass_calibrator_3D_t &cal, float noise, float stuck, bool &accepted)
+{
+  unsigned seed = 1;
+  cal.start_learning();
+  accepted = false;
+  for( unsigned i = 0; i < 400; ++i)
+    {
+      float heading = i * 2.0f * M_PI_F / 50.0f;
+      bool right = i < 200;
+      float3vector expected, observed;
+      expected[0] = 0.43f * COS( heading); expected[1] = -0.43f * SIN( heading); expected[2] = 0.9f + 0.2f * SIN( 3.0f * heading); // bank and pitch vary while circling
+      for( unsigned a = 0; a < 3; ++a)
+	{
+	  seed = seed * 1103515245u + 12345u;
+	  float n = noise * (((seed >> 8) & 1023) / 512.0f - 1.0f);
+	  observed[a] = (stuck != 0.0f ? stuck * (a + 1) : expected[a]) + n;
+	}
+      float yaw = heading; while( yaw > M_PI_F) yaw -= 2.0f * M_PI_F;
+      if( cal.learn( observed, expected, yaw, right, 1.0f / (i + 1), 0.0f))
+	{
+	  accepted = cal.calculate();
+	  break;
+	}
+    }
+  float largest = 0.0f;
+  const float * p = cal.get_current_parameters();
+  for( unsigned k = 0; p != 0 && k < 12; ++k)
+    if( ! (fabsf( p[k]) <= largest))
+      largest = fabsf( p[k]);
+  return largest;
+}
+
+static void test_compass_degenerate( void)
+{
+  const float noise[] = { 0.0f, 0.0f, 0.0f, 0.001f, 0.001f };
+  const float stuck[] = { 0.3f, -0.4f, 0.17f, 0.2f, 1e-6f }; // the last one is a dead sensor
+  for( unsigned k = 0; k < 5; ++k)
+    {
+      compass_calibrator_3D_t * cal = new compass_calibrator_3D_t( mag_calculation_data);
+      bool accepted;
+      calibrate_circle( *cal, noise[k], stuck[k], accepted);
+      check( ! accepted && ! cal->available(), "compass: degenerate measurement is rejected");
+      delete cal;
+    }
+  compass_calibrator_3D_t * cal = new compass_calibrator_3D_t( mag_calculation_data);
+  bool accepted;
+  float largest = calibrate_circle( *cal, 0.005f, 0.0f, accepted);
+  check( accepted && largest < 1.2f, "compass: healthy measurement is accepted");
+  float old_parameters[12];
+  memcpy( old_parameters, cal->get_current_parameters(), sizeof( old_parameters));
+  calibrate_circle( *cal, 0.0f, 0.3f, accepted);
+  check( ! accepted && 0 == memcmp( old_parameters, cal->get_current_parameters(), sizeof( old_parameters)),
+	 "compass: stuck sensor keeps the old calibration");
+  delete cal;
+}
+
 int main( void)
 {
   test_eeprom_file_system();
   test_eeprom_broken_chains();
   test_eeprom_power_cut_append();
   test_eeprom_power_cut_swap();
+  test_compass_degenerate();
   test_log_record_headers();
   test_quaternion();
   test_normalize();

@@ -573,7 +573,7 @@ void AHRS_type::write_calibration_into_EEPROM( void)
   if( magnetic_calibration_updated)
     {
       auto parameters = compass_calibrator_3D.get_current_parameters();
-      if( parameters != 0)
+      if( parameters != 0 && compass_calibrator_3D.is_measured())
 	{
 	  permanent_data_file.store_data( MAG_SENSOR_XFER_MATRIX, 12, parameters);
 	  magnetic_calibration_updated = false;
