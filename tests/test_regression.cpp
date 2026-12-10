@@ -1357,6 +1357,60 @@ static void test_implausible_settings( void)
 }
 
 // a dead magnetometer axis gives a column of zeros after a row exchange
+static float ISA_pressure( float h) { return 101325.0f * powf( 1.0f - 2.25577e-5f * h, 5.25588f); }
+static float ISA_density( float h) { return ISA_pressure( h) / ( 287.058f * ( 288.15f - 0.0065f * h)); }
+
+// three hours on the airfield while the pressure falls 3 hPa, then a climb: the
+// first density measurement of the flight must not contain the ground data
+static void test_density_after_long_wait( void)
+{
+  navigator_t * navigator = new navigator_t;
+  navigator->tune();
+  navigator->set_attitude( 0.0f, 0.0f, 0.0f);
+  navigator->initialize_QFF_density_metering( 400.0f);
+  float3vector acc, gyro, mag;
+  acc[2] = -9.81f;
+  mag[0] = 0.45f; mag[2] = 0.89f;
+  const unsigned ground = 3 * 3600 * 10, climb = 400 * 10; // 10 Hz ticks
+  float altitude = 400.0f, drift = 0.0f;
+  uint32_t ms = 36000000;
+  bool airborne_at_the_airfield = false;
+  for( unsigned tick = 0; tick < ground + climb; ++tick)
+    {
+      bool flying = tick >= ground;
+      if( flying)
+	altitude += 0.2f;
+      else
+	drift = -300.0f * (float)tick / (float)ground;
+      float pressure = ISA_pressure( altitude) + drift;
+      D_GNSS_coordinates_t c = {};
+      ms += 100;
+      c.hour = ms / 3600000; c.minute = ms / 60000 % 60; c.second = ms / 1000 % 60; c.nano = ( ms % 1000) * 1000000;
+      c.velocity[0] = flying ? 30.0f + 2.0f * sinf( (float)( ms % 600000) * 0.0005f) : 0.0f;
+      c.velocity[2] = flying ? -2.0f : 0.0f;
+      c.GNSS_MSL_altitude = altitude;
+      c.sat_fix_type = SAT_FIX;
+      navigator->update_GNSS_data( c);
+      for( unsigned i = 0; i < 10; ++i)
+	{
+	  navigator->update_pressure( pressure);
+	  navigator->update_pitot( flying ? 500.0f : 0.0f);
+	  navigator->update_at_100Hz( acc, mag, gyro, mag, false);
+	}
+      navigator->update_at_10Hz();
+      navigator->feed_QFF_density_metering( pressure, altitude); // as organizer_t does
+      if( not flying && navigator->is_airborne())
+	airborne_at_the_airfield = true;
+    }
+  state_vector_t d = {};
+  navigator->report_data( d);
+  float error = d.air_density / ISA_density( altitude) - 1.0f;
+  printf( "  density error after the wait %.1f %% at %.0f m\n", (double)( 100.0f * error), (double)altitude);
+  check( navigator->is_airborne() && not airborne_at_the_airfield, "density wait: take-off detected");
+  check( fabsf( error) < 0.015f, "density: ground data dropped at take-off");
+  delete navigator;
+}
+
 static void test_singular_matrix( void)
 {
   float32_t data[9] = { 0, 1, 0,  1, 0, 0,  0, 0, 0 }, result[9];
@@ -1414,6 +1468,7 @@ int main( void)
   test_filter_retune();
   test_vario_start_in_flight();
   test_implausible_settings();
+  test_density_after_long_wait();
   test_singular_matrix();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
