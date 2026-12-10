@@ -27,8 +27,9 @@
 
 #include "embedded_memory.h"
 #include "embedded_math.h"
+#include <stdint.h>
 
-enum { N_AREAS=8, N_COEFFICIENTS=10};
+enum { INDUCTION_GRID_DEGREES=5, INDUCTION_GRID_LATITUDES=37, INDUCTION_GRID_LONGITUDES=73};
 
 //! struct containing magnetic induction data for a point
 typedef struct
@@ -38,27 +39,17 @@ typedef struct
   bool valid;
 } induction_values;
 
-//! struct containing magnetic induction data for a regional region
-typedef struct
-{
-  double longitude_limit_west;
-  double longitude_limit_east;
-  double latitude__limit_south;
-  double latitude__limit_north;
-  double coefficients_declination[N_COEFFICIENTS];
-  double coefficients_inclination[N_COEFFICIENTS];
-} induction_model_area_t;
-
 //! Providing worldwide magnetic induction data
 class earth_induction_model_t
 {
 private:
-  static const induction_model_area_t induction_model_area[N_AREAS]; //!< 3rd order 2d polynome coefficients
+  //! unit vector north / east / down of the field, scaled by 32767
+  static const int16_t field_direction[INDUCTION_GRID_LATITUDES][INDUCTION_GRID_LONGITUDES][3];
 public:
   earth_induction_model_t( void)
   {};
 
-  induction_values get_induction_data_at( double longitude, double latitude);
+  induction_values get_induction_data_at( double latitude, double longitude);
 };
 
 extern earth_induction_model_t earth_induction_model; //!< one singleton object of this type

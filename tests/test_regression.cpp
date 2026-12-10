@@ -468,16 +468,19 @@ static void test_input_limits( void)
 
 static void test_induction_model( void)
 {
-  // reference values computed from WMM2020 (World_Magnetic_Model_design/WMM.COF), date 2024.0
+  // reference values computed from WMM2025 (World_Magnetic_Model_design/WMM2025.COF), date 2027.5
   struct { double lat, lon; float declination, inclination; } places[] =
-    { { 49.7, 8.66, 3.49f, 65.52f }, { -44.5, 170.0, 24.87f, -69.81f }, { -41.3, 174.75, 23.12f, -66.48f } };
+    { { 49.7, 8.66, 3.86f, 65.58f }, { -44.5, 170, 25.13f, -69.80f }, { 36, 140, -8.01f, 49.91f }, { 20, 77, -0.05f, 30.12f }, { 50.4, 30.5, 8.58f, 67.59f }, { -41.5, 147, 14.72f, -71.55f }, { -41.1, -71.3, 5.38f, -42.21f }, { 64, -150, 13.71f, 76.01f }, { 39, 33, 6.03f, 57.19f }, { -33, 19, -26.35f, -64.58f }, { 35, -106, 7.46f, 61.77f }, { 1.3, 103.8, 0.26f, -12.79f }, { -78, 0, -23.08f, -64.20f }, { 81, 15, 14.56f, 83.82f }, { 10, 179.9, 9.15f, 14.66f }, { 10, -179.9, 9.16f, 14.75f } };
   earth_induction_model_t model;
   for( auto &p : places)
     {
       induction_values v = model.get_induction_data_at( p.lat, p.lon);
-      check( v.valid && fabsf( v.declination - p.declination) < 0.7f, "induction model: declination");
-      check( v.valid && fabsf( v.inclination - p.inclination) < 0.7f, "induction model: inclination");
+      float d = remainderf( v.declination - p.declination, 360.0f) * cosf( p.inclination * (float)( M_PI / 180));
+      check( v.valid && fabsf( d) < 0.5f, "induction model: declination (horizontal direction)");
+      check( v.valid && fabsf( v.inclination - p.inclination) < 0.5f, "induction model: inclination");
     }
+  check( ! model.get_induction_data_at( NAN, 0).valid, "induction model: NaN refused");
+  check( model.get_induction_data_at( 90, 180).valid, "induction model: corner of the grid");
 }
 
 int main( void)
