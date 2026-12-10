@@ -106,9 +106,13 @@ public:
     // stop at the end of the memory area and at broken sizes: corrupted
     // flash made the walk loop forever (size 0) or leave the area
     for( EEPROM_file_system_node * node = head;
-	 node < tail && node->id < size && node->size != 0 && node->size != ERASED_FLASH_BYTE;
+	 node < tail && node->size != 0 && node->size != ERASED_FLASH_BYTE;
 	 node=node->next())
       {
+	// a half programmed header (power cut) or a record of a newer firmware:
+	// skip it, otherwise everything stored behind it is lost at the next boot
+	if( node->id >= size)
+	  continue;
 	// a half written record (power cut) must not hide the older, valid one
 	if( (registry[node->id] != 0) && ((node->next() > tail) || ! node_is_consistent( node)))
 	  continue;
@@ -374,7 +378,8 @@ public:
 		store_data (current_node->id, (uint8_t)(current_node->data & 0xff), synchronized);
 		break;
 	      default: // data file
-		if (not long_node_is_consistent (current_node))
+		// a broken size must not make us read behind the memory area
+		if (current_node->next() > source.tail || not long_node_is_consistent (current_node))
 		  continue;
 		store_data (current_node->id, current_node->size-1,
 			    (void*) (current_node + 1), synchronized);

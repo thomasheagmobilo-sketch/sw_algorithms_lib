@@ -764,7 +764,8 @@ static void test_parameter_saturation( void)
 {
   check( stored_and_read_back( MEAN_WIND_TC, 30.0f) > 29.9f, "parameter: normal value survives");
   check( stored_and_read_back( MEAN_WIND_TC, 120.0f) > 99.9f, "parameter: large time constant saturates");
-  check( stored_and_read_back( VARIO_TC, -1.0f) == 0.0f, "parameter: negative time constant becomes 0");
+  check( stored_and_read_back( VARIO_TC, -1.0f) == 0.1f, "parameter: negative time constant becomes the minimum, not 100 s");
+  check( stored_and_read_back( VARIO_INT_TC, 0.0f) == 1.0f, "parameter: integrator time constant is not zero");
   check( stored_and_read_back( ANT_BASELENGTH, 40.0f) > 32.7f, "parameter: long baseline saturates");
   check( stored_and_read_back( ANT_SLAVE_RIGHT, -40.0f) < -32.7f, "parameter: negative offset saturates");
   check( stored_and_read_back( PITOT_OFFSET, 1.0e6f) == 32767.0f, "parameter: pitot offset saturates");
@@ -860,12 +861,33 @@ static void test_stored_compass_rotation( void)
   check( offset_error < 1e-4f, "stored compass: offsets follow the new mounting");
 }
 
+// power cut while a record header is programmed: what is stored later must survive
+static void test_eeprom_unknown_record( void)
+{
+  static uint32_t storage[256];
+  memset( storage, 0xff, sizeof storage);
+  EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> fs;
+  fs.set_memory_to_existing_data( storage, storage + 256);
+  fs.store_data( BOARD_ID, (uint8_t)1);
+  fs.store_data( SENS_TILT_ROLL, (uint8_t)2);
+  ((EEPROM_file_system_node *)storage)[1].id = 200; // broken header
+  fs.set_memory_to_existing_data( storage, storage + 256);
+  fs.store_data( SENS_TILT_PITCH, (uint8_t)3);
+
+  EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> after_reboot;
+  after_reboot.set_memory_to_existing_data( storage, storage + 256);
+  uint8_t value = 0;
+  check( after_reboot.retrieve_data( SENS_TILT_PITCH, value) && value == 3,
+	 "EEPROM: record behind a broken header survives a reboot");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
   test_eeprom_broken_chains();
   test_eeprom_power_cut_append();
   test_eeprom_power_cut_swap();
+  test_eeprom_unknown_record();
   test_uncalibrated_external_magnetometer(); // before the external one is calibrated
   test_compass_rotation();
   test_output_of_invalid_values();

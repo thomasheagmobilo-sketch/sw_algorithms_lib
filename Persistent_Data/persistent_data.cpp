@@ -85,7 +85,7 @@ bool ensure_EEPROM_parameter_integrity( void)
 
   // an unknown GNSS type stopped the firmware at every start
   if( ( not read_EEPROM_value( GNSS_CONFIGURATION, value))
-      && ( ( value < (float)GNSS_M9N) || ( value > (float)GNSS_X20D)))
+      && not( ( value >= (float)GNSS_M9N) && ( value <= (float)GNSS_X20D))) // also NaN
     {
       bool success = write_EEPROM_value( GNSS_CONFIGURATION, (float)GNSS_M9N);
       if( not success)
@@ -213,7 +213,16 @@ bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float
     case WIND_TC:
     case MEAN_WIND_TC:
       if( read)
-	value = (float)(EEPROM_value.u16) / 655.36f;
+	{
+	  value = (float)(EEPROM_value.u16) / 655.36f;
+	  // these are divisors of the variometer filter frequencies: zero gave
+	  // an infinite coefficient. (Wind time constants below 0.25 have a
+	  // special meaning and stay as they are.)
+	  if( ( id == VARIO_TC || id == VARIO_P_TC) && value < 0.1f)
+	    value = 0.1f;
+	  if( id == VARIO_INT_TC && value < 1.0f)
+	    value = 1.0f;
+	}
       else
 	EEPROM_value.u16 = to_u16( value * 655.36f);
       break;
