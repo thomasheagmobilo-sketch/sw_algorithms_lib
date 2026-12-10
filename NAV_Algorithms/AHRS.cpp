@@ -256,12 +256,12 @@ void AHRS_type::update_diff_GNSS (
   float GNSS_heading)
 {
   float3vector nav_acceleration = body2nav * acc;
-  // Correct for antenna alignment. The second antenna is mounted behind the
-  // first one, the receiver reports the direction from rear to front: a rear
-  // antenna further right turns this direction to the left
-  float heading_gnss_work = GNSS_heading
-      - antenna_DOWN_correction  * SIN (euler.roll)
-      + antenna_RIGHT_correction * COS (euler.roll);
+  // OPEN: these signs fit a "slave" antenna in FRONT of the main one, while
+  // configuration/README.md describes it BEHIND. Boxes in the field are set up
+  // for the code as it is, so decide there before changing anything here.
+  float heading_gnss_work = GNSS_heading	// correct for antenna alignment
+      + antenna_DOWN_correction  * SIN (euler.roll)
+      - antenna_RIGHT_correction * COS (euler.roll);
 
   if( heading_source_changed)
     {

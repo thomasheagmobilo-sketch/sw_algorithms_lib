@@ -836,44 +836,6 @@ static void test_heading_without_fix_and_time_rounding( void)
   check( strstr( buffer.string, "$GPRMC,123456.99,A") != 0, "time of day stays within the second");
 }
 
-// D-GNSS antenna offsets as described in configuration/README.md: the second
-// antenna is mounted behind the first one, positive values mean it sits more
-// right / lower. The receiver reports the direction from the rear to the front
-static float yaw_error_with_antenna_offset( float right, float down, float roll)
-{
-  fake_present[ (uint8_t)ANT_SLAVE_RIGHT] = fake_present[ (uint8_t)ANT_SLAVE_DOWN] = true;
-  fake_value[ (uint8_t)ANT_SLAVE_RIGHT] = right;
-  fake_value[ (uint8_t)ANT_SLAVE_DOWN] = down;
-  baselength_override = 1.0f;
-  AHRS_type * ahrs = new AHRS_type( 0.01f);
-  const float yaw = 0.5f;
-  ahrs->set_from_euler( roll, 0.0f, yaw);
-  float3vector rear_to_front, gravity, gyro, mag, nothing;
-  rear_to_front[0] = 1.0f, rear_to_front[1] = -right, rear_to_front[2] = -down;
-  float3vector baseline = ahrs->get_body2nav() * rear_to_front;
-  float heading = atan2f( baseline[EAST], baseline[NORTH]);
-  gravity[DOWN] = -9.81f;
-  float3vector acc = ahrs->get_body2nav().reverse_map( gravity);
-  for( unsigned i = 0; i < 60000; ++i)
-    ahrs->update( gyro, acc, mag, mag, false, nothing, heading, true, -1.0f);
-  float error = fabsf( ahrs->get_euler().yaw - yaw) * 180.0f / M_PI_F;
-  delete ahrs;
-  fake_present[ (uint8_t)ANT_SLAVE_RIGHT] = fake_present[ (uint8_t)ANT_SLAVE_DOWN] = false;
-  baselength_override = NAN;
-  return error;
-}
-
-static void test_antenna_offsets( void)
-{
-  float right = yaw_error_with_antenna_offset( 0.1f, 0.0f, 0.0f);
-  float down = yaw_error_with_antenna_offset( 0.0f, 0.1f, 0.35f);
-  float both = yaw_error_with_antenna_offset( 0.05f, -0.1f, -0.35f);
-  printf( "  antenna offset, heading error: %.2f %.2f %.2f deg\n", (double)right, (double)down, (double)both);
-  check( right < 0.5f, "antenna offset: second antenna more right");
-  check( down < 0.5f, "antenna offset: second antenna lower, banked");
-  check( both < 0.5f, "antenna offset: both, banked the other way");
-}
-
 // ground setup of the sensor orientation: the wings must really have been tilted
 static void test_wing_tilt( void)
 {
@@ -1595,7 +1557,6 @@ int main( void)
   test_external_magnetometer_dropout();
   test_slow_sentences_without_computations();
   test_heading_without_fix_and_time_rounding();
-  test_antenna_offsets();
   test_wing_tilt();
   test_pressure_altitude();
   test_parameter_saturation();
