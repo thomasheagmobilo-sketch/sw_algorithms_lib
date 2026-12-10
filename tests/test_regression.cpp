@@ -56,8 +56,24 @@ public:
 };
 
 // persistent_data.cpp and AHRS.cpp link against these, the sensor firmware provides them
-bool read_EEPROM_value( EEPROM_PARAMETER_ID, float &) { return true; } // parameter missing
-bool write_EEPROM_value( EEPROM_PARAMETER_ID, float) { return false; }
+// simulated parameter store: empty and not writable unless a test enables it
+static float fake_value[256];
+static bool fake_present[256], fake_writable;
+bool read_EEPROM_value( EEPROM_PARAMETER_ID id, float &value) // true = parameter missing
+{
+  if( not fake_present[ (uint8_t)id])
+    return true;
+  value = fake_value[ (uint8_t)id];
+  return false;
+}
+bool write_EEPROM_value( EEPROM_PARAMETER_ID id, float value)
+{
+  if( not fake_writable)
+    return false;
+  fake_present[ (uint8_t)id] = true;
+  fake_value[ (uint8_t)id] = value;
+  return true;
+}
 static float baselength_override = NAN; // NaN: use the default
 float configuration( EEPROM_PARAMETER_ID id)
 {
@@ -664,6 +680,28 @@ static void test_parameter_saturation( void)
   check( stored_and_read_back( PITOT_SPAN, 1.02f) > 1.019f, "parameter: pitot span survives");
 }
 
+static void test_unknown_GNSS_type( void)
+{
+  const float bad[] = { -1.0f, 0.0f, 99.0f };
+  fake_writable = true;
+  for( float type : bad)
+    {
+      write_EEPROM_value( GNSS_CONFIGURATION, type);
+      check( ensure_EEPROM_parameter_integrity(), "parameters: integrity check succeeds");
+      float value = 0.0f;
+      read_EEPROM_value( GNSS_CONFIGURATION, value);
+      check( value >= (float)GNSS_M9N && value <= (float)GNSS_X20D, "parameters: unknown GNSS type repaired");
+    }
+  write_EEPROM_value( GNSS_CONFIGURATION, (float)GNSS_X20D);
+  float value = 0.0f;
+  ensure_EEPROM_parameter_integrity();
+  read_EEPROM_value( GNSS_CONFIGURATION, value);
+  check( value == (float)GNSS_X20D, "parameters: known GNSS type kept");
+  fake_writable = false;
+  for( bool &present : fake_present)
+    present = false;
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -675,6 +713,7 @@ int main( void)
   test_wing_tilt();
   test_pressure_altitude();
   test_parameter_saturation();
+  test_unknown_GNSS_type();
   test_log_record_headers();
   test_quaternion();
   test_normalize();
