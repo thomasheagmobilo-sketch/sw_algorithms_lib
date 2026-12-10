@@ -618,6 +618,26 @@ static void test_pressure_altitude( void)
     }
 }
 
+static float stored_and_read_back( EEPROM_PARAMETER_ID id, float value)
+{
+  EEPROM_data_t stored;
+  EEPROM_convert( id, stored, value, false);
+  float result;
+  EEPROM_convert( id, stored, result, true);
+  return result;
+}
+
+static void test_parameter_saturation( void)
+{
+  check( stored_and_read_back( MEAN_WIND_TC, 30.0f) > 29.9f, "parameter: normal value survives");
+  check( stored_and_read_back( MEAN_WIND_TC, 120.0f) > 99.9f, "parameter: large time constant saturates");
+  check( stored_and_read_back( VARIO_TC, -1.0f) == 0.0f, "parameter: negative time constant becomes 0");
+  check( stored_and_read_back( ANT_BASELENGTH, 40.0f) > 32.7f, "parameter: long baseline saturates");
+  check( stored_and_read_back( ANT_SLAVE_RIGHT, -40.0f) < -32.7f, "parameter: negative offset saturates");
+  check( stored_and_read_back( PITOT_OFFSET, 1.0e6f) == 32767.0f, "parameter: pitot offset saturates");
+  check( stored_and_read_back( PITOT_SPAN, 1.02f) > 1.019f, "parameter: pitot span survives");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -626,6 +646,7 @@ int main( void)
   test_eeprom_power_cut_swap();
   test_compass_degenerate();
   test_pressure_altitude();
+  test_parameter_saturation();
   test_log_record_headers();
   test_quaternion();
   test_normalize();

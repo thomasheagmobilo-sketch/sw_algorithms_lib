@@ -126,6 +126,24 @@ const persistent_data_t * find_parameter_from_ID( EEPROM_PARAMETER_ID id)
 
 #include "my_assert.h"
 
+//! the stored 16 bit values saturate: converting a value outside the range
+//! wraps around, e.g. a wind time constant of 120 s was stored as 20 s
+static uint16_t to_u16( float value)
+{
+  if( not( value > 0.0f)) // also NaN
+    return 0;
+  return value >= 65535.0f ? 65535 : (uint16_t)value;
+}
+
+static int16_t to_i16( float value)
+{
+  if( value >= 32767.0f)
+    return 32767;
+  if( value <= -32768.0f)
+    return -32768;
+  return value == value ? (int16_t)value : 0; // NaN
+}
+
 bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float & value , bool read )
 {
   switch(id)
@@ -137,26 +155,21 @@ bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float
       if( read)
 	value = (float)(EEPROM_value.u16);
       else
-	EEPROM_value.u16 = (uint16_t)round(value);
+	EEPROM_value.u16 = to_u16( round(value));
       break;
     case QNH_OFFSET:
     case PITOT_OFFSET:
       if( read)
 	value = ( float)(EEPROM_value.i16);
       else
-	EEPROM_value.i16 = (int16_t)value;
+	EEPROM_value.i16 = to_i16( value);
       break;
     case PITOT_SPAN:
       if( read)
 	value = ( (float)(EEPROM_value.i16) / 32768.0f) + 1.0f;
       else
 	{
-	  int ivalue = (int)((value - 1.0f) * 32768.0f);
-	  if( ivalue > 32767)
-	    ivalue = 32767;
-	  if( ivalue < -32768)
-	    ivalue = -32768;
-	  EEPROM_value.i16 = (int16_t)ivalue;
+	  EEPROM_value.i16 = to_i16( (value - 1.0f) * 32768.0f);
 	}
       break;
     case ANT_BASELENGTH: // max +/- 32.768 m
@@ -165,7 +178,7 @@ bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float
       if( read)
 	value = (float)(EEPROM_value.i16) * 0.001f;
       else
-	EEPROM_value.i16 = (int16_t)(value * 1000.0f);
+	EEPROM_value.i16 = to_i16( value * 1000.0f);
       break;
       break;
     case SENS_TILT_ROLL:
@@ -193,7 +206,7 @@ bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float
       if( read)
 	value = (float)(EEPROM_value.u16) / 655.36f;
       else
-	EEPROM_value.u16 = (uint16_t)(value * 655.36f);
+	EEPROM_value.u16 = to_u16( value * 655.36f);
       break;
     case EEPROM_PARAMETER_ID_END:
     default:
