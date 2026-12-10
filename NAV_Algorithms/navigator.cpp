@@ -36,9 +36,18 @@ void navigator_t::update_at_100Hz (
   body_acceleration = acc;
   body_gyro = gyro;
 
+  // Rate of change of the airspeed, smoothed over 0.5 s. A step (pitot spike,
+  // dropout) is not an acceleration.
+  float TAS_step = TAS - previous_TAS;
+  previous_TAS = TAS;
+  if( fabsf( TAS_step) > 1.0f) // 100 m/s^2
+    TAS_rate = ZERO;
+  else
+    TAS_rate += (TAS_step * 100.0f - TAS_rate) * 0.02f;
+
   // Without a GNSS acceleration (no fix, or the first sample after an outage)
-  // take the one of a turn at the present airspeed. Levelling against zero
-  // would let the horizon follow the centripetal force in every turn.
+  // take the one of a turn and speed change at the present airspeed. Levelling
+  // against zero would let the horizon follow these accelerations.
   float3vector reference_acceleration = GNSS_acceleration;
   bool reference_valid = true;
   if( not GNSS_acceleration_available)
@@ -51,6 +60,9 @@ void navigator_t::update_at_100Hz (
 	  air_velocity[EAST]  = ahrs.get_east()  * TAS;
 	  float3vector rotation = ahrs.get_body2nav() * gyro;
 	  reference_acceleration = rotation.vector_multiply( air_velocity);
+	  float along = CLIP( TAS_rate, -5.0f, 5.0f);
+	  reference_acceleration[NORTH] += ahrs.get_north() * along;
+	  reference_acceleration[EAST]  += ahrs.get_east()  * along;
 	  reference_acceleration[DOWN] = ZERO;
 	}
       else if( airborne_detector.is_airborne()) // pitot dead or blocked

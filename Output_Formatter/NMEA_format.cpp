@@ -142,6 +142,8 @@ void format_RMC (const D_GNSS_coordinates_t &coordinates, float ground_speed, fl
   float true_track = ground_track * RAD_TO_DEGREE;
   if( true_track < 0.0f)
     true_track += 360.0f;
+  if( true_track >= 359.95f) // would be sent as 360.0
+    true_track = 0.0f;
 
   to_ascii_n_decimals( true_track, 1, p);
   *p++ = ',';
@@ -252,8 +254,13 @@ void format_PLARA ( float roll, float pitch, float yaw, char * &p, bool attitude
 
   if( yaw < 0.0f)
     yaw += 6.2832f;
+  float heading = yaw * RAD_TO_DEGREE;
+  if( heading >= 359.95f) // would be sent as 360.0 or more
+    heading -= 360.0f;
+  if( heading < 0.0f)
+    heading = 0.0f;
   append_string( p, ",");
-  to_ascii_n_decimals( yaw * RAD_TO_DEGREE, 1, p);
+  to_ascii_n_decimals( heading, 1, p);
 
   p = NMEA_append_tail ( line_start);
 }

@@ -314,6 +314,8 @@ private:
   float		GNSS_speed_accuracy; 	//!< observing gnss quality for reporting
   float3vector 	GNSS_acceleration;
   bool		GNSS_acceleration_available = false;
+  float		previous_TAS = 0.0f;	//!< for the acceleration along the flight path
+  float		TAS_rate = 0.0f;	//!< smoothed dTAS/dt, replaces GNSS without a fix
   float 	GNSS_heading;
   float 	GNSS_negative_altitude;
   unsigned	GNSS_fix_type;

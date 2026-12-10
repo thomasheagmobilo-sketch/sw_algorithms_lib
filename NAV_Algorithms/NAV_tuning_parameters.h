@@ -63,7 +63,9 @@
 #define DEFAULT_AVG_VARIO_TC 	30.0f
 #define DEFAULT_WIND_TC 	5.0f
 #define DEFAULT_WIND_AVG_TC 	30.0f
-#define NEGLECTABLE_WIND	0.5f
+// below this the wind filters are set to zero. Not higher: the average froze
+// at its last value and later jumped, which the vario showed as a sink blip
+#define NEGLECTABLE_WIND	0.001f
 #define GNSS_FIX_EVALUATION_DELAY 200 // 2s
 #define GNSS_FIX_USAGE_DELAY 	1000 // 10s
 

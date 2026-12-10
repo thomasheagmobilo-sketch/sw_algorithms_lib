@@ -1156,6 +1156,68 @@ static void test_wind_with_dead_sensors( void)
   delete navigator;
 }
 
+// pull-up and push-over without a GNSS fix: the speed changes, the horizon has to follow
+static void test_horizon_pitching_without_GNSS( void)
+{
+  navigator_t * navigator = new navigator_t;
+  navigator->tune();
+  navigator->set_attitude( 0.0f, 0.0f, 0.0f);
+  uint32_t ms = 36000000;
+  const float rho = 1.09f, g = 9.81f;
+  float V = 40.0f, theta = 0.0f;
+  cruise( *navigator, 60, 0.5f * rho * V * V, true, ms);
+  cruise( *navigator, 30, 0.5f * rho * V * V, false, ms);
+  float largest = 0.0f;
+  for( unsigned i = 0; i < 1600; ++i)
+    {
+      // 0 -> +10 deg, hold, -> -10 deg, hold, level: 3 s per ramp
+      float t = 0.01f * (float)i, rate = 0.0f;
+      const float ramp = 10.0f / 3.0f * (float)M_PI / 180.0f;
+      if( t < 3.0f) rate = ramp;
+      else if( t >= 5.0f && t < 11.0f) rate = -ramp;
+      else if( t >= 13.0f) rate = ramp;
+      theta += rate * 0.01f;
+      V -= g * sinf( theta) * 0.01f;
+      float3vector acc, gyro, mag;
+      acc[2] = -V * rate - g * cosf( theta);
+      gyro[1] = rate;
+      mag[0] = 0.45f * cosf( theta) - 0.89f * sinf( theta);
+      mag[2] = 0.45f * sinf( theta) + 0.89f * cosf( theta);
+      navigator->update_pressure( 90000.0f);
+      navigator->update_pitot( 0.5f * rho * V * V);
+      navigator->update_at_100Hz( acc, mag, gyro, mag, false);
+      if( i % 10 == 0)
+	navigator->update_at_10Hz();
+      state_vector_t d = {};
+      navigator->report_data( d);
+      largest = fmaxf( largest, fabsf( d.euler.pitch - theta) * 180.0f / (float)M_PI);
+    }
+  printf( "  pitching without GNSS: pitch error at most %.1f deg\n", (double)largest);
+  check( largest < 5.0f, "AHRS: horizon follows pull-up and push-over without GNSS");
+  delete navigator;
+}
+
+// the wind dies down: the average must follow, not freeze below 0.5 m/s
+static void test_wind_dies_down( void)
+{
+  wind_oberserver_t * wind = new wind_oberserver_t( 0.1f / 30.0f);
+  AHRS_type * ahrs = new AHRS_type( 0.01f);
+  ahrs->set_from_euler( 0.0f, 0.0f, 0.0f);
+  float3vector instant;
+  for( unsigned i = 0; i < 60000; ++i) // 10 minutes
+    {
+      instant[0] = i < 20000 ? 3.0f : 0.1f;
+      wind->process_at_100_Hz( instant);
+      if( i % 10 == 0)
+	wind->process_at_10_Hz( *ahrs);
+    }
+  float average = wind->get_average_value().abs();
+  printf( "  wind 0.1 m/s after 3 m/s: average %.2f m/s\n", (double)average);
+  check( fabsf( average - 0.1f) < 0.05f, "wind: average follows a dying wind");
+  delete wind;
+  delete ahrs;
+}
+
 // a new time constant must not move the output
 static void test_filter_retune( void)
 {
@@ -1327,6 +1389,8 @@ int main( void)
   test_AHRS_circling_without_GNSS();
   test_orientation_setup_commands();
   test_wind_with_dead_sensors();
+  test_horizon_pitching_without_GNSS();
+  test_wind_dies_down();
   test_filter_retune();
   test_vario_start_in_flight();
   test_implausible_settings();
