@@ -84,7 +84,8 @@ void signal_logger_event( uint32_t) {}
 
 float configuration( EEPROM_PARAMETER_ID id)
 {
-  if( ( id == QNH_OFFSET || id == PITOT_OFFSET || id == PITOT_SPAN)
+  if( ( id == QNH_OFFSET || id == PITOT_OFFSET || id == PITOT_SPAN
+        || id == ANT_SLAVE_DOWN || id == ANT_SLAVE_RIGHT)
       && fake_present[ (uint8_t)id])
     return fake_value[ (uint8_t)id];
   if( ( id == SENS_TILT_ROLL || id == SENS_TILT_PITCH || id == SENS_TILT_YAW)
@@ -1253,6 +1254,20 @@ static void test_implausible_settings( void)
       fake_present[ (uint8_t)nonsense[i].id] = false;
     }
   check( clean, "settings: implausible values cause no FPU error");
+
+  // antenna offsets are read by the AHRS itself
+  set_setting( ANT_SLAVE_DOWN, 3e38f);
+  set_setting( ANT_SLAVE_RIGHT, 3e38f);
+  baselength_override = 0.5f;
+  clear_underflow();
+  {
+    static organizer_t organizer; // constructs its AHRS here
+  }
+  static AHRS_type ahrs( 0.01f);
+  ahrs.tune();
+  check( ! fpu_error_seen(), "settings: implausible antenna offsets cause no FPU error");
+  fake_present[ (uint8_t)ANT_SLAVE_DOWN] = fake_present[ (uint8_t)ANT_SLAVE_RIGHT] = false;
+  baselength_override = NAN;
 
   clear_underflow();
   pt2<float,float> tiny( 1.2e-38f), slow( 1e-5f);

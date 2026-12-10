@@ -144,8 +144,8 @@ AHRS_type::AHRS_type (float sampling_time)
   turn_rate_averager( ANGLE_F_BY_FS),
   G_load_averager(     G_LOAD_F_BY_FS),
   magnetic_disturbance_averager( 0.001f),
-  antenna_DOWN_correction(  configuration( ANT_SLAVE_DOWN)  / antenna_baselength()),
-  antenna_RIGHT_correction( configuration( ANT_SLAVE_RIGHT) / antenna_baselength()),
+  antenna_DOWN_correction(  plausible_configuration( ANT_SLAVE_DOWN, -100.0f, 100.0f, 0.0f)  / antenna_baselength()),
+  antenna_RIGHT_correction( plausible_configuration( ANT_SLAVE_RIGHT, -100.0f, 100.0f, 0.0f) / antenna_baselength()),
   heading_difference_AHRS_DGNSS(0.0f),
   cross_acc_correction(0.0f),
   magnetic_control_gain(1.0f),
@@ -165,8 +165,8 @@ AHRS_type::AHRS_type (float sampling_time)
 
 void AHRS_type::tune( void)
 {
-  antenna_DOWN_correction = configuration( ANT_SLAVE_DOWN)  / antenna_baselength();
-  antenna_RIGHT_correction = configuration( ANT_SLAVE_RIGHT) / antenna_baselength();
+  antenna_DOWN_correction = plausible_configuration( ANT_SLAVE_DOWN, -100.0f, 100.0f, 0.0f)  / antenna_baselength();
+  antenna_RIGHT_correction = plausible_configuration( ANT_SLAVE_RIGHT, -100.0f, 100.0f, 0.0f) / antenna_baselength();
 }
 
 void
