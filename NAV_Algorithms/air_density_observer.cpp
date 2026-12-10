@@ -91,6 +91,14 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
       -0.000115412739613f * reference_altitude +1.224096628212817f;
   air_data.density_correction = density / std_density;
 
+  // even very hot or cold days stay within this, the rest is a bad measurement
+  if( not( (air_data.density_correction > MIN_DENSITY_CORRECTION) && (air_data.density_correction < MAX_DENSITY_CORRECTION)))
+    {
+      max_altitude = min_altitude = GNSS_altitude;
+      density_QFF_calculator.reset();
+      return air_data;
+    }
+
   air_data.valid = true;
 
   density_over_altitude_fit.add_value( reference_altitude, density);
@@ -105,8 +113,13 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
     {
       linear_least_square_result< float> result;
       density_over_altitude_fit.evaluate( result);
-      air_data.density_offset = result.y_offset;
-      air_data.density_slope = result.slope;
+      // Measurements from about the same altitude (ridge soaring) give a line
+      // with any slope: use it only if the atmosphere can be like that.
+      if( (result.slope > MIN_DENSITY_SLOPE) && (result.slope < MAX_DENSITY_SLOPE))
+	{
+	  air_data.density_offset = result.y_offset;
+	  air_data.density_slope = result.slope;
+	}
     }
 
   max_altitude = min_altitude = GNSS_altitude;

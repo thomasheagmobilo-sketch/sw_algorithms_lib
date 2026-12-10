@@ -148,6 +148,7 @@ public:
 	  }
 	else
 	  {
+	    density_offset = ZERO; // an older line must not override this measurement
 	    density_correction_factor = result.density_correction;
 	    signal_logger_event( AIR_DENSITY_MODIFIED | 0x100);
 	  }
