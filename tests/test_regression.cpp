@@ -1219,6 +1219,7 @@ static void test_wind_dies_down( void)
 }
 
 void format_PLARW( float wind_north, float wind_east, char windtype, char * &p); // NMEA_format.cpp
+void format_PLARV( float variometer, float avg_variometer, float pressure_altitude, float TAS, float G_load, char * &p);
 
 static unsigned PLARW_direction( float north, float east)
 {
@@ -1235,6 +1236,13 @@ static void test_PLARW_calm( void)
   check( PLARW_direction( 0.02f, 0.05f) == 0 && PLARW_direction( -0.05f, -0.01f) == 0,
 	 "NMEA: no wind direction when the speed reads 0 km/h");
   check( PLARW_direction( 0.0f, 0.3f) == 270, "NMEA: direction of a light west wind");
+  // 70 m/s from 250 degrees, as in a wave flight
+  check( PLARW_direction( 23.94f, 65.78f) == 250, "NMEA: direction of a very strong wind");
+  char line[100];
+  char *p = line;
+  format_PLARV( 1.0f, 1.0f, 8000.0f, 110.0f, 1.0f, p);
+  *p = 0;
+  check( strstr( line, ",396,") != 0, "NMEA: true airspeed of 396 km/h");
 }
 
 // a new time constant must not move the output

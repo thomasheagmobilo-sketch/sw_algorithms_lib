@@ -273,9 +273,10 @@ void format_PLARW ( float wind_north, float wind_east, char windtype, char * &p)
   char * line_start = p;
   append_string( p, PLARW);
 
-  //Clipping to realistic values for a glider. Some ASCII functions crash if given to high values. TODO: fix
-  wind_north = CLIP<float>(wind_north, -50.0, 50.0);
-  wind_east = CLIP<float>(wind_east, -50.0, 50.0);
+  // Limit nonsense only. The parts are clipped one by one, a limit within the
+  // possible wind speeds (wave flights) would also turn the reported direction
+  wind_north = CLIP<float>(wind_north, -150.0, 150.0);
+  wind_east = CLIP<float>(wind_east, -150.0, 150.0);
 
   float direction;
   // report WHERE the wind the comes from, instead of our wind speed vector, so negative sign
@@ -313,7 +314,7 @@ void format_PLARV ( float variometer, float avg_variometer, float pressure_altit
   //Clipping to realistic values for a glider. Some ASCII functions crash if given to high values. TODO: fix
   variometer = CLIP<float>(variometer, -50.0, 50.0);
   avg_variometer = CLIP<float>(avg_variometer, -50.0, 50.0);
-  TAS = CLIP<float>(TAS, 0, 100);
+  TAS = CLIP<float>(TAS, 0, 150); // 360 km/h true airspeed is possible high up
 
   to_ascii_n_decimals( variometer, 2, p);
   *p++ = ',';
