@@ -1218,6 +1218,25 @@ static void test_wind_dies_down( void)
   delete ahrs;
 }
 
+void format_PLARW( float wind_north, float wind_east, char windtype, char * &p); // NMEA_format.cpp
+
+static unsigned PLARW_direction( float north, float east)
+{
+  char line[64] = { 0 };
+  char * p = line;
+  format_PLARW( north, east, 'A', p);
+  unsigned direction = 0;
+  sscanf( line, "$PLARW,%u,", &direction);
+  return direction;
+}
+
+static void test_PLARW_calm( void)
+{
+  check( PLARW_direction( 0.02f, 0.05f) == 0 && PLARW_direction( -0.05f, -0.01f) == 0,
+	 "NMEA: no wind direction when the speed reads 0 km/h");
+  check( PLARW_direction( 0.0f, 0.3f) == 270, "NMEA: direction of a light west wind");
+}
+
 // a new time constant must not move the output
 static void test_filter_retune( void)
 {
@@ -1391,6 +1410,7 @@ int main( void)
   test_wind_with_dead_sensors();
   test_horizon_pitching_without_GNSS();
   test_wind_dies_down();
+  test_PLARW_calm();
   test_filter_retune();
   test_vario_start_in_flight();
   test_implausible_settings();

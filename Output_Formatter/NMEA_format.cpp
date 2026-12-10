@@ -279,7 +279,8 @@ void format_PLARW ( float wind_north, float wind_east, char windtype, char * &p)
 
   float direction;
   // report WHERE the wind the comes from, instead of our wind speed vector, so negative sign
-  if( ( SQR(wind_east) + SQR( wind_north)) < SQR( NEGLECTABLE_WIND)) // avoid circling of neglectable wind
+  // no direction while the speed reads 0 km/h, it would only circle with the noise
+  if( MPS_TO_KMPH * SQRT( SQR( wind_east) + SQR( wind_north)) < 0.5f)
     direction = 0.0f;
   else
     direction = ATAN2( -wind_east, -wind_north);

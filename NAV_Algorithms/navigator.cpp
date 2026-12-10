@@ -38,6 +38,9 @@ void navigator_t::update_at_100Hz (
 
   // Rate of change of the airspeed, smoothed over 0.5 s. A step (pitot spike,
   // dropout) is not an acceleration.
+  // Limit: without a fix a pitot blocking slowly (icing) now tilts the horizon
+  // by up to about 13 degrees until the airspeed is below the airborne trigger.
+  // A glider's accelerometer cannot tell this from a pull-up.
   float TAS_step = TAS - previous_TAS;
   previous_TAS = TAS;
   if( fabsf( TAS_step) > 1.0f) // 100 m/s^2

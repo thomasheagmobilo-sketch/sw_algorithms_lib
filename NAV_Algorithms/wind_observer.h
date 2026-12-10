@@ -88,16 +88,17 @@ public:
 
   void process_at_100_Hz( const float3vector &instant_wind)
   {
-    if( (instant_wind_averager.get_output().abs() < NEGLECTABLE_WIND) && instant_wind.abs() < NEGLECTABLE_WIND) // avoid FPU underflow
-      {
-	 wind_resampler_100_10Hz.settle({0});
-	 instant_wind_averager.settle({0});
-      }
+    // each filter on its own output: the fast one would underflow while it
+    // waited for the slow one
+    bool calm = instant_wind.abs() < NEGLECTABLE_WIND;
+    if( calm && wind_resampler_100_10Hz.get_output().abs() < NEGLECTABLE_WIND)
+      wind_resampler_100_10Hz.settle({0});
     else
-      {
-	wind_resampler_100_10Hz.respond( instant_wind);
-	instant_wind_averager.respond( instant_wind);
-      }
+      wind_resampler_100_10Hz.respond( instant_wind);
+    if( calm && instant_wind_averager.get_output().abs() < NEGLECTABLE_WIND)
+      instant_wind_averager.settle({0});
+    else
+      instant_wind_averager.respond( instant_wind);
   }
 
   void process_at_10_Hz( const AHRS_type & ahrs)
