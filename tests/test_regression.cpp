@@ -811,6 +811,31 @@ static void test_slow_sentences_without_computations( void)
   check( strstr( buffer.string, ",38.9,90.0,") != 0, "stalled IMU: speed and track of the receiver");
 }
 
+// a second receiver can deliver a heading while there is no position fix; the
+// time of day is rounded, not cut off (receivers report e.g. 99.68 ms)
+static void test_heading_without_fix_and_time_rounding( void)
+{
+  measurement_data_t m = {};
+  D_GNSS_coordinates_t c = {};
+  state_vector_t d = {};
+  c.hour = 12, c.minute = 34, c.second = 56;
+  c.sat_fix_type = SAT_HEADING;
+  c.nano = 99680000;
+  static string_buffer_t buffer;
+  buffer.length = 0;
+  format_NMEA_string_slow( m, c, d, "1.0", buffer, true);
+  buffer.string[buffer.length] = 0;
+  check( strstr( buffer.string, "$PLARW") == 0, "heading without fix: no average wind");
+  check( strstr( buffer.string, "$GPRMC,123456.10,V") != 0, "time of day rounded to 1/100 s");
+  c.sat_fix_type = SAT_FIX;
+  c.nano = 999999999; // never into the next second
+  buffer.length = 0;
+  format_NMEA_string_slow( m, c, d, "1.0", buffer, true);
+  buffer.string[buffer.length] = 0;
+  check( strstr( buffer.string, "$PLARW") != 0, "position fix: average wind");
+  check( strstr( buffer.string, "$GPRMC,123456.99,A") != 0, "time of day stays within the second");
+}
+
 // D-GNSS antenna offsets as described in configuration/README.md: the second
 // antenna is mounted behind the first one, positive values mean it sits more
 // right / lower. The receiver reports the direction from the rear to the front
@@ -1569,6 +1594,7 @@ int main( void)
   test_compass_external();
   test_external_magnetometer_dropout();
   test_slow_sentences_without_computations();
+  test_heading_without_fix_and_time_rounding();
   test_antenna_offsets();
   test_wing_tilt();
   test_pressure_altitude();

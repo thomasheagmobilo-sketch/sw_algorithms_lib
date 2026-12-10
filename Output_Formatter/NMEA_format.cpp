@@ -103,8 +103,12 @@ void format_GNSS_timestamp(const D_GNSS_coordinates_t &coordinates, char * &p)
   unsigned hundredth_seconds;
   if( coordinates.nano < 0)
       hundredth_seconds=0; // just ignore any (small) negative difference
-  else
-      hundredth_seconds=coordinates.nano / 10000000;
+  else // rounded, but never into the next second
+    {
+      hundredth_seconds=(coordinates.nano + 5000000) / 10000000;
+      if( hundredth_seconds > 99)
+	hundredth_seconds = 99;
+    }
 
   *p++ = (coordinates.hour)   / 10 + '0';
   *p++ = (coordinates.hour)   % 10 + '0';
@@ -453,7 +457,7 @@ void format_NMEA_string_slow( const measurement_data_t &m, const D_GNSS_coordina
   format_PLARD( output_data.air_density, 'M', next);
 
   // average wind
-  if( computations_current && (c.sat_fix_type & 0x03) != 0)
+  if( computations_current && (c.sat_fix_type & SAT_FIX) != 0)
     format_PLARW (output_data.user_wind_average[NORTH], output_data.user_wind_average[EAST], 'A', next);
 
   format_PLARF( fw_version, next);
