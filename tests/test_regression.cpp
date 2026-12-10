@@ -1092,6 +1092,18 @@ static void test_filter_retune( void)
 	  steady = false;
     }
   check( steady, "filter: output continuous across a new time constant");
+
+  // tuning again with the same value must not disturb a moving filter
+  pt2<float,float> kept( 0.005f), retuned( 0.005f);
+  float largest = 0.0f;
+  for( unsigned i = 0; i < 1000; ++i)
+    {
+      if( i == 500)
+	retuned.tune( 0.005f);
+      float difference = fabsf( kept.respond( 0.01f * i) - retuned.respond( 0.01f * i));
+      largest = fmaxf( largest, difference);
+    }
+  check( largest == 0.0f, "filter: unchanged time constant changes nothing");
 }
 
 // restart in the air: the airspeed appears at once, the vario must not

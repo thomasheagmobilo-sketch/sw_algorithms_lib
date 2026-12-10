@@ -46,7 +46,8 @@ public:
 	: input( datatype()),
 	  output( datatype()),
 	  old( datatype()),
-	  very_old( datatype())
+	  very_old( datatype()),
+	  b0(), b1(), b2(), a1(), a2()
 	{
 	  tune( fcutoff);
 	}
@@ -57,6 +58,7 @@ public:
 		  f_cutoff = (basetype) 0.0001;
 		else if( f_cutoff > (basetype) 0.49)
 		  f_cutoff = (basetype) 0.49;
+		basetype previous_a1 = a1, previous_a2 = a2;
 		basetype delta = SIN( M_PI * (DESIGN_FREQUENCY - f_cutoff)) / SIN( M_PI * (f_cutoff + DESIGN_FREQUENCY));
 		basetype a0x = A2 * SQR(delta) - A1 + ONE;
 		basetype a1x = -2.0 * delta * A2 + (SQR(delta) + ONE) * A1 - 2.0 * delta;
@@ -80,8 +82,10 @@ public:
 		b2 *= delta;
 
 		// the state depends on the coefficients: keep the output where it
-		// is, or a new time constant makes vario and wind jump
-		very_old = old = output * (ONE / ( ONE + a1 + a2));
+		// is, or a new time constant makes vario and wind jump. Not for an
+		// unchanged filter, that would stop its present movement
+		if( (a1 != previous_a1) || (a2 != previous_a2))
+		  very_old = old = output * (ONE / ( ONE + a1 + a2));
 	}
 	void settle( const datatype &present_input)
 	{
