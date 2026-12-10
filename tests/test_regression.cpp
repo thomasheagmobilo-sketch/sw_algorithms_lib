@@ -793,6 +793,73 @@ static void test_unknown_GNSS_type( void)
     present = false;
 }
 
+static void test_density_limits( void)
+{
+  atmosphere_t atmosphere( 101325.0f);
+  atmosphere.update_density( 100000.0f, true); // far outside the fitted range
+  check( atmosphere.get_density() <= 1.5f, "density: limited upwards");
+  atmosphere.update_density( NAN, true);
+  check( atmosphere.get_density() >= 0.3f, "density: limited downwards, no NaN");
+
+  // the airspeed for the pressure variometer must not depend on the GNSS altitude
+  atmosphere.set_pressure( 70000.0f);
+  atmosphere.update_density( 3000.0f, true);
+  float with_fix = atmosphere.get_TAS_from_IAS_by_pressure( 30.0f);
+  atmosphere.update_density( 3500.0f, false);
+  check( with_fix == atmosphere.get_TAS_from_IAS_by_pressure( 30.0f) && with_fix > 33.0f && with_fix < 37.0f,
+	 "TAS by pressure: independent of the GNSS fix");
+}
+
+// new mounting angles from the configuration file: the stored matrix turns with them
+static void test_stored_compass_rotation( void)
+{
+  static uint32_t storage[256];
+  memset( storage, 0xff, sizeof storage);
+  permanent_data_file.set_memory_to_existing_data( storage, storage + 256);
+
+  const float old_angles[3] = { 0.1f, -0.2f, 0.5f};
+  const float new_angles[3] = { 0.3f, 0.1f, -2.0f};
+  quaternion<float> q;
+  float3matrix old_mapping, new_mapping;
+  q.from_euler( old_angles[0], old_angles[1], old_angles[2]);
+  q.get_rotation_matrix( old_mapping);
+  q.from_euler( new_angles[0], new_angles[1], new_angles[2]);
+  q.get_rotation_matrix( new_mapping);
+
+  // a calibration belonging to the old mounting: offsets in airframe axes, gain = mapping
+  const float offset[3] = { 0.2f, -0.1f, 0.05f};
+  float parameters[12];
+  for( unsigned i = 0; i < 3; ++i)
+    {
+      parameters[4 * i] = offset[i];
+      for( unsigned j = 0; j < 3; ++j)
+	parameters[4 * i + 1 + j] = old_mapping.e[i][j];
+    }
+  permanent_data_file.store_data( MAG_SENSOR_XFER_MATRIX, 12, parameters);
+
+  rotate_stored_compass_calibration( old_angles, new_angles);
+
+  float turned[12];
+  check( permanent_data_file.retrieve_data( MAG_SENSOR_XFER_MATRIX, 12, turned), "stored compass: readable");
+  float gain_error = 0.0f, offset_error = 0.0f;
+  for( unsigned i = 0; i < 3; ++i)
+    {
+      float expected = 0.0f; // offset turned from the old into the new airframe
+      for( unsigned k = 0; k < 3; ++k)
+	{
+	  float old_offset_in_sensor_axes = 0.0f;
+	  for( unsigned j = 0; j < 3; ++j)
+	    old_offset_in_sensor_axes += old_mapping.e[j][k] * offset[j];
+	  expected += new_mapping.e[i][k] * old_offset_in_sensor_axes;
+	}
+      offset_error += fabsf( turned[4 * i] - expected);
+      for( unsigned j = 0; j < 3; ++j)
+	gain_error += fabsf( turned[4 * i + 1 + j] - new_mapping.e[i][j]);
+    }
+  check( gain_error < 1e-4f, "stored compass: gains follow the new mounting");
+  check( offset_error < 1e-4f, "stored compass: offsets follow the new mounting");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -824,6 +891,8 @@ int main( void)
   test_microphone_analysis();
   test_input_limits();
   test_induction_model();
+  test_density_limits();
+  test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

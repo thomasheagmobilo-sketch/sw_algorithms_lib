@@ -19,7 +19,8 @@ ARM_MATH_SOURCES := $(wildcard $(LIB)/ARM_math/*.c)
 TEST_SOURCES := test_regression.cpp $(LIB)/Output_Formatter/ascii_support.cpp $(LIB)/Output_Formatter/NMEA_format.cpp \
                 $(LIB)/Persistent_Data/CRC16_table.cpp $(LIB)/Persistent_Data/flexible_log_file.cpp \
                 $(LIB)/Generic_Algorithms/microphone_analysis.cpp $(LIB)/Persistent_Data/persistent_data.cpp \
-                $(LIB)/NAV_Algorithms/earth_induction_model.cpp $(LIB)/NAV_Algorithms/AHRS.cpp $(LIB)/NAV_Algorithms/compass_calibrator_3D.cpp
+                $(LIB)/NAV_Algorithms/earth_induction_model.cpp $(LIB)/NAV_Algorithms/AHRS.cpp $(LIB)/NAV_Algorithms/compass_calibrator_3D.cpp \
+                $(LIB)/NAV_Algorithms/sensor_orientation_setup.cpp
 # C sources the tested code needs, compiled as C
 TEST_C_SOURCES := $(LIB)/ARM_math/arm_mat_inverse_f32.c $(LIB)/ARM_math/arm_mat_mult_f32.c \
                   $(LIB)/ARM_math/arm_mat_trans_f32.c
