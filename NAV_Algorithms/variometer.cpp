@@ -55,6 +55,11 @@ void variometer_t::update_at_100Hz (
   float speed_compensation_IAS = kinetic_energy_differentiator.respond ( IAS * IAS * ONE_DIV_BY_GRAVITY_TIMES_2);
   vario_averager_pressure.respond ( speed_compensation_IAS - vario_uncompensated_pressure); // -> positive on positive energy gain
 
+  // The GNSS Kalman filter stood still during an outage: restart it at the
+  // present altitude, or the vario jumps when the fix is back
+  if( GNSS_availability_counter == GNSS_FIX_EVALUATION_DELAY)
+    KalmanVario_GNSS.reset( GNSS_negative_altitude, - GRAVITY);
+
   // prepare GNSS vario data if we have a stable sat fix
   if ( GNSS_availability_counter > GNSS_FIX_EVALUATION_DELAY)
     {

@@ -62,8 +62,13 @@ void navigator_t::update_at_100Hz (
   heading_vector[EAST]  = ahrs.get_east  ();
   heading_vector[DOWN]  = ahrs.get_down  ();
 
-  internal_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
-  user_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
+  // without a fix the ground speed is zero and "wind" would be our own
+  // airspeed, reversed: keep the last wind instead
+  if( GNSS_fix_type != 0)
+    {
+      internal_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
+      user_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
+    }
 
   variometer.update_at_100Hz (
       GNSS_velocity_3d,
