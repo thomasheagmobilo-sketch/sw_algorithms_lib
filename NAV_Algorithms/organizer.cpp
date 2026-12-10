@@ -89,7 +89,7 @@ void organizer_t::fine_tune_sensor_orientation( const vector_average_collection_
   // find two more unity vectors defining the corrected coordinate system
   float3vector unity_vector_front_body;
   unity_vector_front_body[FRONT] = unity_vector_down_body[DOWN];
-  unity_vector_front_body[DOWN]  = unity_vector_down_body[FRONT];
+  unity_vector_front_body[DOWN]  = -unity_vector_down_body[FRONT]; // perpendicular to "down"
   unity_vector_front_body.normalize();
 
   float3vector unity_vector_right_body;
@@ -178,12 +178,13 @@ acceleration_calibrator_state organizer_t::manage_acceleration_calibration( cons
 	}
     }
 
-  if( attitude == INVALID)
-    return WAITING;
-
-  // if this position is already done: forget ...
-  if( acceleration_measurement_complete & (1 << attitude))
-    return WAITING;
+  // interrupted: a face started again needs the settling time again
+  if( (attitude == INVALID) // or: this position is already done, forget ...
+      || (acceleration_measurement_complete & (1 << attitude)))
+    {
+      attitude_in_progress = INVALID;
+      return WAITING;
+    }
 
   if( attitude != attitude_in_progress)
     {
@@ -272,6 +273,7 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 	      break;
 
 	    case MEASURE_CALIB_LEVEL:
+	      fine_tune_sensor_attitude_in_progress = false; // a ground setup replaces it
 	      vector_average_organizer.source = &(observations.acc);
 	      vector_average_organizer.destination =
 		  &(vector_average_collection.acc_observed_level);
@@ -310,6 +312,7 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 		    break;
 
 		  update_sensor_orientation_data ( vector_average_collection);
+		  vector_average_collection = {}; // used up: a new setup measures again
 		  initialize_before_measurement ();
 		  initialize_after_first_measurement (coordinates, observations);
 		  return true; // report significant config change
