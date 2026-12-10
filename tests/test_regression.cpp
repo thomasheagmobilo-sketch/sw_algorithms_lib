@@ -767,25 +767,48 @@ static void test_compass_external( void)
   check( ! accepted, "external compass: stuck sensor is rejected");
 }
 
-// the external sensor drops out after a heading change in straight flight: the
-// internal one has to deliver the present field, not the one of long ago
+// the external sensor drops out after a turn: the internal one has to deliver
+// the present field, not the one of long ago
 static void test_external_magnetometer_dropout( void)
 {
   AHRS_type * ahrs = new AHRS_type( 0.01f);
-  float3vector acc, gyro, mag, mag_after_turn, external, nothing;
+  float3vector acc, gyro, still, mag, external, nothing;
   acc[2] = -9.81f;
   mag[0] = 0.45f, mag[2] = 0.9f;
-  mag_after_turn[1] = -0.45f, mag_after_turn[2] = 0.9f;
   external[1] = -22.0f, external[2] = 43.0f;
   check( external_compass_calibrator_3D.is_measured(), "dropout test: external compass calibrated");
   ahrs->attitude_setup( acc, mag);
-  for( unsigned i = 0; i < 200; ++i)
-    ahrs->update( gyro, acc, mag_after_turn, external, true, nothing, 0.0f, false, -1.0f);
-  ahrs->update( gyro, acc, mag_after_turn, external, false, nothing, 0.0f, false, -1.0f);
-  float3vector expected = compass_calibrator_3D.calibrate( mag_after_turn);
-  float3vector difference = ahrs->getBodyInduction() - expected;
+  gyro[2] = 0.5f * M_PI_F / 2.0f; // 90 degrees in 2 s
+  for( unsigned i = 1; i <= 200; ++i)
+    {
+      float angle = 0.5f * M_PI_F * (float)i / 200.0f;
+      mag[0] = 0.45f * cosf( angle), mag[1] = -0.45f * sinf( angle);
+      ahrs->update( gyro, acc, mag, external, true, nothing, 0.0f, false, -1.0f);
+    }
+  float3vector disturbed = mag;
+  disturbed[0] += 0.3f; // a single disturbed reading, then the sensor drops out
+  ahrs->update( still, acc, disturbed, external, true, nothing, 0.0f, false, -1.0f);
+  ahrs->update( still, acc, mag, external, false, nothing, 0.0f, false, -1.0f);
+  float3vector difference = ahrs->getBodyInduction() - compass_calibrator_3D.calibrate( mag);
   check( difference.abs() < 0.05f, "external magnetometer: dropout falls back to the present field");
   delete ahrs;
+}
+
+// stalled IMU: no frozen wind, speed and track directly from the receiver
+static void test_slow_sentences_without_computations( void)
+{
+  measurement_data_t m = {};
+  D_GNSS_coordinates_t c = {};
+  state_vector_t d = {};
+  c.sat_fix_type = SAT_FIX;
+  c.velocity[EAST] = 20.0f; // eastbound, 38.9 knots
+  d.ground_speed = 50.0f;   // frozen result of the computations
+  static string_buffer_t buffer;
+  buffer.length = 0;
+  format_NMEA_string_slow( m, c, d, "1.0", buffer, false);
+  buffer.string[buffer.length] = 0;
+  check( strstr( buffer.string, "$PLARW") == 0, "stalled IMU: no average wind");
+  check( strstr( buffer.string, ",38.9,90.0,") != 0, "stalled IMU: speed and track of the receiver");
 }
 
 // ground setup of the sensor orientation: the wings must really have been tilted
@@ -1507,6 +1530,7 @@ int main( void)
   test_compass_noisy_dead_sensor();
   test_compass_external();
   test_external_magnetometer_dropout();
+  test_slow_sentences_without_computations();
   test_wing_tilt();
   test_pressure_altitude();
   test_parameter_saturation();

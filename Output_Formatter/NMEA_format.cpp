@@ -424,12 +424,24 @@ void format_NMEA_string_fast( const state_vector_t &output_data, string_buffer_t
 }
 
 //! this procedure formats all our NMEA sequences
-void format_NMEA_string_slow( const measurement_data_t &m, const D_GNSS_coordinates_t &c, const state_vector_t &output_data, const char *fw_version, string_buffer_t &NMEA_buf)
+void format_NMEA_string_slow( const measurement_data_t &m, const D_GNSS_coordinates_t &c, const state_vector_t &output_data, const char *fw_version, string_buffer_t &NMEA_buf,
+    bool computations_current)
 {
   char *next = NMEA_buf.string + NMEA_buf.length;
 
+  // without the IMU the computations stand still: speed and track then come
+  // directly from the receiver
+  float ground_speed = output_data.ground_speed;
+  float ground_track = output_data.ground_track;
+  if( not computations_current)
+    {
+      bool fix = (c.sat_fix_type & 0x01) != 0;
+      ground_speed = fix ? SQRT( SQR( c.velocity[NORTH]) + SQR( c.velocity[EAST])) : ZERO;
+      ground_track = fix ? ATAN2( c.velocity[EAST], c.velocity[NORTH]) : ZERO;
+    }
+
   // NMEA-format time, position, groundspeed, track data
-  format_RMC ( c, output_data.ground_speed, output_data.ground_track, next);
+  format_RMC ( c, ground_speed, ground_track, next);
 
   // NMEA-format position report, sat number and GEO separation
   format_GGA ( c, next);
@@ -441,7 +453,7 @@ void format_NMEA_string_slow( const measurement_data_t &m, const D_GNSS_coordina
   format_PLARD( output_data.air_density, 'M', next);
 
   // average wind
-  if( (c.sat_fix_type & 0x03) != 0)
+  if( computations_current && (c.sat_fix_type & 0x03) != 0)
     format_PLARW (output_data.user_wind_average[NORTH], output_data.user_wind_average[EAST], 'A', next);
 
   format_PLARF( fw_version, next);
