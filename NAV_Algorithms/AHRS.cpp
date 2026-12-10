@@ -532,7 +532,9 @@ void AHRS_type::handle_magnetic_induction (
   body_induction_error = body_induction - expected_body_induction;
 
   // only here we get fresh magnetic entropy
-  if (circling_state == CIRCLING)
+  // outside the areas of the induction model the expected field is zero:
+  // learning against it would store a null calibration matrix
+  if ((circling_state == CIRCLING) && (expected_nav_induction.abs () > 0.5f))
     {
       mag_calibration_complete |= compass_calibrator_3D.learn (
 	  induction_measurement,
