@@ -105,6 +105,18 @@ bool compass_calibrator_3D_t::is_plausible( const float * p, float field_unit)
   return fabsf( determinant) * field_unit * field_unit * field_unit > 0.1f;
 }
 
+void compass_calibrator_3D_t::rotate_parameters( float * p, const float3matrix & rotation)
+{
+  for( unsigned column = 0; column < PARAMETERS; ++column) // offset and three gains
+    {
+      float old[AXES];
+      for( unsigned row = 0; row < AXES; ++row)
+	old[row] = p[row * PARAMETERS + column];
+      for( unsigned row = 0; row < AXES; ++row)
+	p[row * PARAMETERS + column] = rotation.e[row][0] * old[0] + rotation.e[row][1] * old[1] + rotation.e[row][2] * old[2];
+    }
+}
+
 bool compass_calibrator_3D_t::calculate( void)
 {
 //  unsigned size = sizeof( magnetic_calculation_data_t);
@@ -218,6 +230,9 @@ bool compass_calibrator_3D_t::calculate( void)
 	    c[next_buffer][axis][k] = (ONE - MAG_CALIBRATION_LETHARGY) * c[next_buffer][axis][k] + MAG_CALIBRATION_LETHARGY * c[other_buffer][axis][k];
 	}
     }
+
+  // switch the buffer before the status: the 100 Hz task may interrupt here
+  buffer_used_for_calibration = next_buffer; // switch now in a thread-save manner
 
   switch( calibration_status)
   {
@@ -341,8 +356,6 @@ bool compass_calibrator_3D_t::calculate( void)
   printf("Final rotation = %f %f %f Degrees\n\n",  e.roll * 180/M_PI, e.pitch * 180/M_PI, e.yaw * 180/M_PI);
 
 #endif
-
-  buffer_used_for_calibration = next_buffer; // switch now in a thread-save manner
 
   start_learning(); // ... again
 

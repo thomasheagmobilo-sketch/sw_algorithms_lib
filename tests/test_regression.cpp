@@ -661,6 +661,40 @@ static void test_wing_tilt( void)
   check( ! wing_tilt_is_sufficient( level, level), "orientation: identical measurements rejected");
 }
 
+static void test_uncalibrated_external_magnetometer( void)
+{
+  AHRS_type * ahrs = new AHRS_type( 0.01f);
+  float3vector acc, gyro, mag, external, nothing;
+  acc[2] = -9.81f;
+  mag[0] = 0.45f, mag[2] = 0.9f;
+  external[1] = 20.0f, external[2] = 43.0f; // uTesla, other axes
+  ahrs->attitude_setup( acc, mag);
+  for( unsigned i = 0; i < 200; ++i)
+    ahrs->update( gyro, acc, mag, external, true, nothing, 0.0f, false, -1.0f);
+  float length = ahrs->getBodyInduction().abs();
+  check( length < 2.0f, "external magnetometer: not used before it is calibrated");
+  delete ahrs;
+}
+
+static void test_compass_rotation( void)
+{
+  float p[12] = { 0.1f, 1.0f, 0.0f, 0.0f,  0.2f, 0.0f, 1.1f, 0.0f,  0.3f, 0.0f, 0.0f, 0.9f };
+  float3matrix r; // 90 degrees about the down axis
+  for( unsigned i = 0; i < 3; ++i)
+    for( unsigned j = 0; j < 3; ++j)
+      r.e[i][j] = 0.0f;
+  r.e[0][1] = -1.0f, r.e[1][0] = 1.0f, r.e[2][2] = 1.0f;
+  const float sample[3] = { 0.3f, -0.5f, 0.7f };
+  float before[3], after[3];
+  for( unsigned a = 0; a < 3; ++a)
+    before[a] = p[4*a] + p[4*a+1] * sample[0] + p[4*a+2] * sample[1] + p[4*a+3] * sample[2];
+  compass_calibrator_3D_t::rotate_parameters( p, r);
+  for( unsigned a = 0; a < 3; ++a)
+    after[a] = p[4*a] + p[4*a+1] * sample[0] + p[4*a+2] * sample[1] + p[4*a+3] * sample[2];
+  check( fabsf( after[0] + before[1]) < 1e-6f && fabsf( after[1] - before[0]) < 1e-6f
+	 && fabsf( after[2] - before[2]) < 1e-6f, "compass: matrix follows a new orientation");
+}
+
 static void test_pressure_altitude( void)
 {
   const float p[] = { 105000.0f, 101325.0f, 89874.6f, 54019.9f, 37600.9f, 30089.6f };
@@ -721,6 +755,8 @@ int main( void)
   test_eeprom_broken_chains();
   test_eeprom_power_cut_append();
   test_eeprom_power_cut_swap();
+  test_uncalibrated_external_magnetometer(); // before the external one is calibrated
+  test_compass_rotation();
   test_compass_degenerate();
   test_compass_external();
   test_wing_tilt();

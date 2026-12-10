@@ -26,6 +26,7 @@
 #define NAV_ALGORITHMS_SENSOR_ORIENTATION_SETUP_H_
 
 #include "float3vector.h"
+#include "float3matrix.h"
 
 typedef struct
 {
@@ -45,5 +46,10 @@ inline bool wing_tilt_is_sufficient( float3vector left, float3vector right)
 }
 
 void setup_compass_calibrator_3d( void);
+
+//! The stored matrix of the internal magnetometer maps sensor axes to airframe
+//! axes, so it contains the old mounting: turn it with a new sensor orientation.
+//! The external magnetometer is mounted independently of the box.
+void rotate_compass_calibration( const float3matrix & old_mapping, const float3matrix & new_mapping);
 
 #endif /* NAV_ALGORITHMS_SENSOR_ORIENTATION_SETUP_H_ */

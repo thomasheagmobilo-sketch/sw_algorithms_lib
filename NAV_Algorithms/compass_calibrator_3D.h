@@ -87,6 +87,9 @@ float3vector calibrate( const float3vector &induction);
   enum { EXTERNAL_FIELD_UNIT = 48}; //!< the CAN magnetometer delivers uTesla
   bool calculate( void);
   //! true once the parameters come from a measurement, not from the sensor orientation
+  //! turn a stored transfer matrix into a new body frame
+  static void rotate_parameters( float * parameters, const float3matrix & rotation);
+
   bool is_measured( void) const
   {
     return calibration_status == INITIAL || calibration_status == REGULAR;

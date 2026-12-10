@@ -519,7 +519,9 @@ void AHRS_type::handle_magnetic_induction (
   update_circling_state ();
   bool circling_just_terminated = (old_circling_state == CIRCLING) && (circling_state == TRANSITION);
 
-  if (external_mag_valid)
+  // an external magnetometer without calibration delivers raw uTesla in its own
+  // axes: keep using the internal one until it has been calibrated
+  if (external_mag_valid && external_compass_calibrator_3D.is_measured())
     {
       body_induction = external_compass_calibrator_3D.calibrate ( external_induction_measurement);
     }
@@ -539,7 +541,8 @@ void AHRS_type::handle_magnetic_induction (
   // only here we get fresh magnetic entropy
   // outside the areas of the induction model the expected field is zero:
   // learning against it would store a null calibration matrix
-  if ((circling_state == CIRCLING) && (expected_nav_induction.abs () > 0.5f))
+  // without GNSS the quality figure nav_correction is zero, that is "perfect"
+  if ((circling_state == CIRCLING) && GNSS_acceleration_valid && (expected_nav_induction.abs () > 0.5f))
     {
       mag_calibration_complete |= compass_calibrator_3D.learn (
 	  induction_measurement,

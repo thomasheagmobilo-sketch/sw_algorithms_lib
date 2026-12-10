@@ -77,6 +77,32 @@
 
   }
 
+void rotate_compass_calibration( const float3matrix & old_mapping, const float3matrix & new_mapping)
+{
+  float3matrix rotation; // new * transposed old
+  bool changed = false;
+  for( unsigned i = 0; i < 3; ++i)
+    for( unsigned j = 0; j < 3; ++j)
+      {
+	rotation.e[i][j] = new_mapping.e[i][0] * old_mapping.e[j][0]
+	    + new_mapping.e[i][1] * old_mapping.e[j][1]
+	    + new_mapping.e[i][2] * old_mapping.e[j][2];
+	if( fabsf( rotation.e[i][j] - (i == j ? ONE : ZERO)) > 1e-4f)
+	  changed = true;
+      }
+  if( not changed)
+    return;
 
+  if( compass_calibrator_3D.is_measured()) // includes what has not been saved yet
+    {
+      float parameters[12];
+      for( unsigned i = 0; i < 12; ++i)
+	parameters[i] = compass_calibrator_3D.get_current_parameters()[i];
+      compass_calibrator_3D_t::rotate_parameters( parameters, rotation);
+      permanent_data_file.store_data( MAG_SENSOR_XFER_MATRIX, 12, parameters);
+    }
 
-
+  // samples collected so far refer to the old airframe axes
+  compass_calibrator_3D.start_learning();
+  external_compass_calibrator_3D.start_learning();
+}
