@@ -646,6 +646,25 @@ static void test_compass_degenerate( void)
 }
 
 // the external CAN magnetometer delivers uTesla, not unit vectors
+static void test_compass_noisy_dead_sensor( void)
+{
+  const float noise[] = { 0.01f, 0.02f, 0.05f };
+  unsigned accepted_count = 0;
+  compass_calibrator_3D_t * cal = new compass_calibrator_3D_t( mag_calculation_data);
+  for( unsigned k = 0; k < 3; ++k)
+    for( unsigned run = 0; run < 20; ++run)
+      {
+	bool accepted;
+	calibrate_circle( *cal, noise[k], 0.2f, accepted);
+	accepted_count += accepted;
+      }
+  check( accepted_count == 0, "compass: stuck sensor with noise is rejected");
+  bool accepted;
+  calibrate_circle( *cal, 0.03f, 0.0f, accepted);
+  check( accepted, "compass: healthy but noisy measurement is accepted");
+  delete cal;
+}
+
 static void test_compass_external( void)
 {
   bool accepted;
@@ -785,6 +804,7 @@ int main( void)
   test_output_of_invalid_values();
   test_compass_weak_field();
   test_compass_degenerate();
+  test_compass_noisy_dead_sensor();
   test_compass_external();
   test_wing_tilt();
   test_pressure_altitude();

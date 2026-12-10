@@ -219,6 +219,23 @@ bool compass_calibrator_3D_t::calculate( void)
       return false;
     }
 
+  // Do the measurements fit the result at all? A dead or stuck sensor with some
+  // noise yields matrices within the limits above, but leaves a large residual.
+  float residual_square_sum = ZERO;
+  for( unsigned axis = 0; axis < AXES; ++axis)
+    for( unsigned sector = 0; sector < OBSERVATIONS; ++sector)
+      {
+	float residual = target_vector[axis][sector];
+	for( unsigned k = 0; k < PARAMETERS; ++k)
+	  residual -= observation_matrix[axis][sector][k] * c[next_buffer][axis][k];
+	residual_square_sum += SQR( residual);
+      }
+  if( not( residual_square_sum / OBSERVATIONS < SQR( 0.15f))) // unit vector error, rms
+    {
+      start_learning();
+      return false;
+    }
+
   for( unsigned axis = 0; axis < AXES; ++axis)
     {
       if(
