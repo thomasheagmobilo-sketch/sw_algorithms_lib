@@ -254,6 +254,7 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 	  switch (command)
 	    {
 	    case MEASURE_CALIB_LEFT:
+	      fine_tune_sensor_attitude_in_progress = false; // a ground setup replaces it
 	      vector_average_organizer.source = &(observations.acc);
 	      vector_average_organizer.destination =
 		  &(vector_average_collection.acc_observed_left);
@@ -262,6 +263,7 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 	      break;
 
 	    case MEASURE_CALIB_RIGHT:
+	      fine_tune_sensor_attitude_in_progress = false; // a ground setup replaces it
 	      vector_average_organizer.source = &(observations.acc);
 	      vector_average_organizer.destination =
 		  &(vector_average_collection.acc_observed_right);
@@ -279,8 +281,15 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 
 	    case SET_SENSOR_ROTATION:
 
+	      // a measurement still running has not delivered its result yet
+	      if( vector_average_organizer.counter != 0)
+		break;
+
 	      if ( fine_tune_sensor_attitude_in_progress)
 		{
+		  if (vector_average_collection.acc_observed_level.abs () < 0.001f)
+		    break;
+
 		  fine_tune_sensor_orientation ( vector_average_collection);
 		  initialize_before_measurement ();
 		  initialize_after_first_measurement (coordinates, observations);
@@ -295,6 +304,9 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 		  if (vector_average_collection.acc_observed_right.abs () < 0.001f)
 		    break;
 		  if (vector_average_collection.acc_observed_level.abs () < 0.001f)
+		    break;
+		  if ( not wing_tilt_is_sufficient( vector_average_collection.acc_observed_left,
+						    vector_average_collection.acc_observed_right))
 		    break;
 
 		  update_sensor_orientation_data ( vector_average_collection);

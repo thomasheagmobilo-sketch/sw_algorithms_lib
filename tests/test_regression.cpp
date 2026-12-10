@@ -24,6 +24,7 @@
 #include "AHRS.h"
 #include "atmosphere.h"
 #include "compass_calibrator_3D.h"
+#include "sensor_orientation_setup.h"
 
 // ---- environment stubs --------------------------------------------------
 EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> permanent_data_file;
@@ -618,6 +619,19 @@ static void test_compass_external( void)
   check( ! accepted, "external compass: stuck sensor is rejected");
 }
 
+// ground setup of the sensor orientation: the wings must really have been tilted
+static void test_wing_tilt( void)
+{
+  float3vector level, left, right;
+  level[0] = 0.1f; level[1] = 0.0f; level[2] = -9.81f;
+  left = level;  left[1] = 1.0f;   // about 6 degrees
+  right = level; right[1] = -1.0f;
+  check( wing_tilt_is_sufficient( left, right), "orientation: normal wing tilt accepted");
+  left[1] = 0.02f; right[1] = -0.02f; // wings not moved, only noise
+  check( ! wing_tilt_is_sufficient( left, right), "orientation: wings not tilted rejected");
+  check( ! wing_tilt_is_sufficient( level, level), "orientation: identical measurements rejected");
+}
+
 static void test_pressure_altitude( void)
 {
   const float p[] = { 105000.0f, 101325.0f, 89874.6f, 54019.9f, 37600.9f, 30089.6f };
@@ -658,6 +672,7 @@ int main( void)
   test_eeprom_power_cut_swap();
   test_compass_degenerate();
   test_compass_external();
+  test_wing_tilt();
   test_pressure_altitude();
   test_parameter_saturation();
   test_log_record_headers();

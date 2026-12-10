@@ -34,6 +34,16 @@ typedef struct
   float3vector acc_observed_level;
 } vector_average_collection_t;
 
+//! The sensor orientation follows from the axis the wings were tilted about.
+//! false if "left wing down" and "right wing down" differ by less than 3 degrees:
+//! that axis would then be noise.
+inline bool wing_tilt_is_sufficient( float3vector left, float3vector right)
+{
+  left.normalize();
+  right.normalize();
+  return left.vector_multiply( right).abs() > 0.052f; // sin( 3 degrees)
+}
+
 void setup_compass_calibrator_3d( void);
 
 #endif /* NAV_ALGORITHMS_SENSOR_ORIENTATION_SETUP_H_ */
