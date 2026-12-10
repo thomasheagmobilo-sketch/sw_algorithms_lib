@@ -550,7 +550,7 @@ static void test_eeprom_power_cut_swap( void)
 }
 
 // a stuck or dead magnetometer must not produce (and store) a calibration matrix
-static float calibrate_circle( compass_calibrator_3D_t &cal, float noise, float stuck, bool &accepted)
+static float calibrate_circle( compass_calibrator_3D_t &cal, float noise, float stuck, bool &accepted, float unit = 1.0f)
 {
   unsigned seed = 1;
   cal.start_learning();
@@ -565,7 +565,7 @@ static float calibrate_circle( compass_calibrator_3D_t &cal, float noise, float 
 	{
 	  seed = seed * 1103515245u + 12345u;
 	  float n = noise * (((seed >> 8) & 1023) / 512.0f - 1.0f);
-	  observed[a] = (stuck != 0.0f ? stuck * (a + 1) : expected[a]) + n;
+	  observed[a] = unit * ((stuck != 0.0f ? stuck * (a + 1) : expected[a]) + n);
 	}
       float yaw = heading; while( yaw > M_PI_F) yaw -= 2.0f * M_PI_F;
       if( cal.learn( observed, expected, yaw, right, 1.0f / (i + 1), 0.0f))
@@ -604,6 +604,18 @@ static void test_compass_degenerate( void)
   check( ! accepted && 0 == memcmp( old_parameters, cal->get_current_parameters(), sizeof( old_parameters)),
 	 "compass: stuck sensor keeps the old calibration");
   delete cal;
+}
+
+// the external CAN magnetometer delivers uTesla, not unit vectors
+static void test_compass_external( void)
+{
+  bool accepted;
+  calibrate_circle( external_compass_calibrator_3D, 0.005f, 0.0f, accepted, 48.0f);
+  check( accepted, "external compass: healthy measurement in uTesla is accepted");
+  check( accepted && compass_calibrator_3D_t::is_plausible( external_compass_calibrator_3D.get_current_parameters(),
+	 compass_calibrator_3D_t::EXTERNAL_FIELD_UNIT), "external compass: stored matrix is accepted at boot");
+  calibrate_circle( external_compass_calibrator_3D, 0.0f, 0.3f, accepted, 48.0f);
+  check( ! accepted, "external compass: stuck sensor is rejected");
 }
 
 static void test_pressure_altitude( void)
@@ -645,6 +657,7 @@ int main( void)
   test_eeprom_power_cut_append();
   test_eeprom_power_cut_swap();
   test_compass_degenerate();
+  test_compass_external();
   test_pressure_altitude();
   test_parameter_saturation();
   test_log_record_headers();

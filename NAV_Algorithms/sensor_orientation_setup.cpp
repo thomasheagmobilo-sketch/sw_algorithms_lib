@@ -71,7 +71,8 @@
     compass_calibrator_3D.set_current_parameters( compass_calibrator_3d_data, using_orientation_defaults);
 
     parameters_available = permanent_data_file.retrieve_data( EXT_MAG_SENSOR_XFER_MATRIX, 12, compass_calibrator_3d_data);
-    if( parameters_available && compass_calibrator_3D_t::is_plausible( compass_calibrator_3d_data))
+    if( parameters_available && compass_calibrator_3D_t::is_plausible( compass_calibrator_3d_data,
+	compass_calibrator_3D_t::EXTERNAL_FIELD_UNIT))
 	external_compass_calibrator_3D.set_current_parameters( compass_calibrator_3d_data);
 
   }

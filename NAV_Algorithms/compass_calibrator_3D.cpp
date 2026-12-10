@@ -87,14 +87,14 @@ bool compass_calibrator_3D_t::learn (
   return false;
 }
 
-bool compass_calibrator_3D_t::is_plausible( const float * p)
+bool compass_calibrator_3D_t::is_plausible( const float * p, float field_unit)
 {
-  // rows of AXES * < offset, three gains >, a healthy sensor has gains around one
-  // and offsets well below the field strength. NaN fails every comparison.
+  // rows of AXES * < offset, three gains >. The output is a unit vector, so a
+  // healthy sensor has gains around 1 / field_unit and offsets well below one. NaN fails every comparison.
   for( unsigned axis = 0; axis < AXES; ++axis)
     {
       const float * row = p + axis * PARAMETERS;
-      float gain_square = SQR( row[1]) + SQR( row[2]) + SQR( row[3]);
+      float gain_square = SQR( field_unit) * (SQR( row[1]) + SQR( row[2]) + SQR( row[3]));
       if( not (( fabsf( row[0]) < 2.0f) && ( gain_square > 0.09f) && ( gain_square < 9.0f)))
 	return false;
     }
@@ -102,7 +102,7 @@ bool compass_calibrator_3D_t::is_plausible( const float * p)
       p[1] * ( p[6] * p[11] - p[7] * p[10])
     - p[2] * ( p[5] * p[11] - p[7] * p[9])
     + p[3] * ( p[5] * p[10] - p[6] * p[9]);
-  return fabsf( determinant) > 0.1f;
+  return fabsf( determinant) * field_unit * field_unit * field_unit > 0.1f;
 }
 
 bool compass_calibrator_3D_t::calculate( void)
@@ -197,7 +197,8 @@ bool compass_calibrator_3D_t::calculate( void)
 
     }
 
-  if( not is_plausible( &(c[next_buffer][0][0])))
+  float field_unit = this == &external_compass_calibrator_3D ? (float)EXTERNAL_FIELD_UNIT : 1.0f;
+  if( not is_plausible( &(c[next_buffer][0][0]), field_unit))
     {
       start_learning(); // keep the old calibration, discard data
       return false;

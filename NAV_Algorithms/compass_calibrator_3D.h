@@ -82,7 +82,9 @@ public:
 float3vector calibrate( const float3vector &induction);
 
   //! false for matrices a stuck or dead magnetometer produces (NaN, huge, or collapsed)
-  static bool is_plausible( const float * p);
+  //! field_unit: length of an undisturbed measurement, in the sensor's own units
+  static bool is_plausible( const float * p, float field_unit = 1.0f);
+  enum { EXTERNAL_FIELD_UNIT = 48}; //!< the CAN magnetometer delivers uTesla
   bool calculate( void);
   //! true once the parameters come from a measurement, not from the sensor orientation
   bool is_measured( void) const
