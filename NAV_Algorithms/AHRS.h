@@ -216,6 +216,12 @@ public:
     GNSS_acceleration_valid = valid;
   }
 
+  //! false: the acceleration passed to update() is no reference at all
+  void set_reference_acceleration_valid( bool valid)
+  {
+    reference_acceleration_valid = valid;
+  }
+
   //! update the AHRS taking magnetic compass data as a reference
   void update_compass (
     const float3vector &gyro,
@@ -310,6 +316,7 @@ private:
   heading_type heading_source;
   bool heading_source_changed;
   bool GNSS_acceleration_valid = true;
+  bool reference_acceleration_valid = true;
   float3vector nav_correction;
   float3vector gyro_correction;
   float3vector earth_rotation;

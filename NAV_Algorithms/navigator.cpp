@@ -36,13 +36,35 @@ void navigator_t::update_at_100Hz (
   body_acceleration = acc;
   body_gyro = gyro;
 
-  ahrs.set_GNSS_acceleration_valid( GNSS_fix_type != 0);
+  // Without a GNSS acceleration (no fix, or the first sample after an outage)
+  // take the one of a turn at the present airspeed. Levelling against zero
+  // would let the horizon follow the centripetal force in every turn.
+  float3vector reference_acceleration = GNSS_acceleration;
+  bool reference_valid = true;
+  if( not GNSS_acceleration_available)
+    {
+      reference_acceleration = {0};
+      if( IAS >= 10.0f)
+	{
+	  float3vector air_velocity;
+	  air_velocity[NORTH] = ahrs.get_north() * TAS;
+	  air_velocity[EAST]  = ahrs.get_east()  * TAS;
+	  float3vector rotation = ahrs.get_body2nav() * gyro;
+	  reference_acceleration = rotation.vector_multiply( air_velocity);
+	  reference_acceleration[DOWN] = ZERO;
+	}
+      else if( airborne_detector.is_airborne()) // pitot dead or blocked
+	reference_valid = false;
+    }
+
+  ahrs.set_GNSS_acceleration_valid( GNSS_acceleration_available);
+  ahrs.set_reference_acceleration_valid( reference_valid);
   ahrs.update(
       gyro, acc,
       mag,
       x_mag,
       x_mag_valid,
-      GNSS_acceleration,
+      reference_acceleration,
     GNSS_heading,
     GNSS_fix_type == (SAT_FIX | SAT_HEADING),
     -1.0f); // switch to GNSS-based AHRS
@@ -99,6 +121,7 @@ void navigator_t::update_GNSS_data (const D_GNSS_coordinates_t &coordinates)
       GNSS_speed = ZERO;
       GNSS_track = ZERO;
       old_GNSS_timestamp_ms = INVALID; // mark as "invalid"
+      GNSS_acceleration_available = false;
     }
   else
     {
@@ -116,6 +139,7 @@ void navigator_t::update_GNSS_data (const D_GNSS_coordinates_t &coordinates)
 	      // use the last and the present velocity measurement to evaluate the acceleration
 	      GNSS_acceleration[NORTH] = (coordinates.velocity[NORTH] - GNSS_velocity_3d[NORTH] ) / delta_t;
 	      GNSS_acceleration[EAST] = (coordinates.velocity[EAST] - GNSS_velocity_3d[EAST] ) / delta_t;
+	      GNSS_acceleration_available = true;
 	    }
 	}
       GNSS_velocity_3d = coordinates.velocity;

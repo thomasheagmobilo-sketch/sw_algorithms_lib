@@ -48,6 +48,12 @@ public:
     old_output = new_output;
   }
 
+  void reset( void)
+  {
+    old_output = 0;
+    old_HP_input = 0;
+  }
+
   type get_value( void) const
   {
     return old_output;

@@ -313,6 +313,7 @@ private:
   float 	GNSS_track;		//!< true ground track
   float		GNSS_speed_accuracy; 	//!< observing gnss quality for reporting
   float3vector 	GNSS_acceleration;
+  bool		GNSS_acceleration_available = false;
   float 	GNSS_heading;
   float 	GNSS_negative_altitude;
   unsigned	GNSS_fix_type;

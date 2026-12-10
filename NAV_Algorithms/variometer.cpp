@@ -69,6 +69,7 @@ void variometer_t::update_at_100Hz (
       Kalman_v_a_observer_E.reset( air_east);
       specific_energy_differentiator.initialize(
 	  ( SQR( air_north) + SQR( air_east) + SQR( gnss_velocity[DOWN])) * ONE_DIV_BY_GRAVITY_TIMES_2);
+      GNSS_INS_speedcomp_fusioner.reset();
     }
 
   // prepare GNSS vario data if we have a stable sat fix

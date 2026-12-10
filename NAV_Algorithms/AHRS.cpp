@@ -347,7 +347,7 @@ void AHRS_type::update_compass (
 
   // Turning without GNSS the centripetal acceleration cannot be told from a
   // tilted horizon: rely on the gyros until the fix is back
-  if( (not GNSS_acceleration_valid) && (circling_state != STRAIGHT_FLIGHT))
+  if( (not reference_acceleration_valid) && (circling_state != STRAIGHT_FLIGHT))
     nav_correction[NORTH] = nav_correction[EAST] = ZERO;
 
   // *******************************************************************************************************
