@@ -75,8 +75,12 @@ bool write_EEPROM_value( EEPROM_PARAMETER_ID id, float value)
   return true;
 }
 static float baselength_override = NAN; // NaN: use the default
+static const float * vario_tc_override;
+
 float configuration( EEPROM_PARAMETER_ID id)
 {
+  if( id == VARIO_TC && vario_tc_override)
+    return *vario_tc_override;
   if( id == ANT_BASELENGTH && baselength_override == baselength_override)
     return baselength_override;
   const persistent_data_t * parameter = find_parameter_from_ID( id);
@@ -764,8 +768,7 @@ static void test_parameter_saturation( void)
 {
   check( stored_and_read_back( MEAN_WIND_TC, 30.0f) > 29.9f, "parameter: normal value survives");
   check( stored_and_read_back( MEAN_WIND_TC, 120.0f) > 99.9f, "parameter: large time constant saturates");
-  check( stored_and_read_back( VARIO_TC, -1.0f) == 0.1f, "parameter: negative time constant becomes the minimum, not 100 s");
-  check( stored_and_read_back( VARIO_INT_TC, 0.0f) == 1.0f, "parameter: integrator time constant is not zero");
+  check( stored_and_read_back( VARIO_TC, -1.0f) == 0.0f, "parameter: negative time constant becomes 0");
   check( stored_and_read_back( ANT_BASELENGTH, 40.0f) > 32.7f, "parameter: long baseline saturates");
   check( stored_and_read_back( ANT_SLAVE_RIGHT, -40.0f) < -32.7f, "parameter: negative offset saturates");
   check( stored_and_read_back( PITOT_OFFSET, 1.0e6f) == 32767.0f, "parameter: pitot offset saturates");
@@ -881,6 +884,24 @@ static void test_eeprom_unknown_record( void)
 	 "EEPROM: record behind a broken header survives a reboot");
 }
 
+// stored settings are raw floats: the time constants are limited where they are read
+static void test_time_constants( void)
+{
+  const float values[] = { 0.0f, -5.0f, NAN, 1e38f, 20.0f};
+  const float expected[] = { 0.1f, 0.1f, 0.1f, 1000.0f, 20.0f};
+  for( unsigned i = 0; i < 5; ++i)
+    {
+      vario_tc_override = values + i;
+      check( time_constant( VARIO_TC, 0.1f) == expected[i], "time constant: limited where it is read");
+    }
+  vario_tc_override = 0;
+
+  check( isinf( my_atof( "1e39")) && isinf( my_atof( "9999999999999999999999999999999999999999")),
+	 "atof: too large gives infinity");
+  check( my_atof( "1e-40") == 0.0f && my_atof( "0e999") == 0.0f, "atof: no denormal, no NaN");
+  check( my_atof( "-12.5e2") == -1250.0f, "atof: normal value");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -914,6 +935,7 @@ int main( void)
   test_input_limits();
   test_induction_model();
   test_density_limits();
+  test_time_constants();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);

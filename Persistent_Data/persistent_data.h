@@ -101,6 +101,16 @@ const persistent_data_t * find_parameter_from_ID( EEPROM_PARAMETER_ID id);
 
 // standard function to read configuration data from EEPROM
 float configuration( EEPROM_PARAMETER_ID id);
+
+//! A stored time constant that is safe to divide by: a value of 0 caused an
+//! FPU exception at every start. Values come unchecked from CAN or the config file.
+inline float time_constant( EEPROM_PARAMETER_ID id, float minimum)
+{
+  float value = configuration( id);
+  if( not( value >= minimum))
+    return minimum;
+  return value > 1000.0f ? 1000.0f : value;
+}
 bool write_EEPROM_value( EEPROM_PARAMETER_ID id, float value);
 bool read_EEPROM_value( EEPROM_PARAMETER_ID id, float &value);
 bool ensure_EEPROM_parameter_integrity(void);

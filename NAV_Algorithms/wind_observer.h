@@ -37,16 +37,16 @@ class wind_oberserver_t
 public:
   wind_oberserver_t(float wind_average_TC)
     :wind_resampler_100_10Hz(0.04f),
-     instant_wind_averager( configuration( WIND_TC)  < 0.25f
-     ? configuration( WIND_TC)
-     : (FAST_SAMPLING_TIME / configuration( WIND_TC) ) ),
+     instant_wind_averager( time_constant( WIND_TC, 0.0f)  < 0.25f
+     ? time_constant( WIND_TC, 0.0f)
+     : (FAST_SAMPLING_TIME / time_constant( WIND_TC, 0.0f) ) ),
     wind_average_observer( wind_average_TC), // hard-coded, not changeable
-    relative_wind_observer( configuration( MEAN_WIND_TC) < 0.25f
-     ? configuration( MEAN_WIND_TC) * 10.0f
-     : (SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ) ),
-    corrected_wind_averager( configuration( MEAN_WIND_TC)  < 0.25f
-     ? configuration( MEAN_WIND_TC) * 10.0f
-     : (SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ) ),
+    relative_wind_observer( time_constant( MEAN_WIND_TC, 0.0f) < 0.25f
+     ? time_constant( MEAN_WIND_TC, 0.0f) * 10.0f
+     : (SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.0f) ) ),
+    corrected_wind_averager( time_constant( MEAN_WIND_TC, 0.0f)  < 0.25f
+     ? time_constant( MEAN_WIND_TC, 0.0f) * 10.0f
+     : (SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.0f) ) ),
     circling_wind_averager(),
     circling_state( STRAIGHT_FLIGHT),
     old_circling_state( STRAIGHT_FLIGHT),
@@ -55,18 +55,18 @@ public:
 
   void tune( void)
   {
-    instant_wind_averager.tune( configuration( WIND_TC)  < 0.25f
-    ? configuration( WIND_TC)
-    : (FAST_SAMPLING_TIME / configuration( WIND_TC) ) );
-   wind_average_observer.tune( configuration( MEAN_WIND_TC) < 0.25f
-    ? configuration( MEAN_WIND_TC)
-    : (SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ) );
-   relative_wind_observer.tune( configuration( MEAN_WIND_TC) < 0.25f
-    ? configuration( MEAN_WIND_TC) * 10.0f
-    : (SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ) );
-   corrected_wind_averager.tune( configuration( MEAN_WIND_TC)  < 0.25f
-    ? configuration( MEAN_WIND_TC) * 10.0f
-    : (SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ) );
+    instant_wind_averager.tune( time_constant( WIND_TC, 0.0f)  < 0.25f
+    ? time_constant( WIND_TC, 0.0f)
+    : (FAST_SAMPLING_TIME / time_constant( WIND_TC, 0.0f) ) );
+   wind_average_observer.tune( time_constant( MEAN_WIND_TC, 0.0f) < 0.25f
+    ? time_constant( MEAN_WIND_TC, 0.0f)
+    : (SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.0f) ) );
+   relative_wind_observer.tune( time_constant( MEAN_WIND_TC, 0.0f) < 0.25f
+    ? time_constant( MEAN_WIND_TC, 0.0f) * 10.0f
+    : (SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.0f) ) );
+   corrected_wind_averager.tune( time_constant( MEAN_WIND_TC, 0.0f)  < 0.25f
+    ? time_constant( MEAN_WIND_TC, 0.0f) * 10.0f
+    : (SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.0f) ) );
   }
 
   // wind reported to the user

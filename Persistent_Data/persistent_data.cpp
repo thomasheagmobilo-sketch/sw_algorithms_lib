@@ -94,7 +94,7 @@ bool ensure_EEPROM_parameter_integrity( void)
 
   // avoid exception if antenna base length set too short or zero
   (void)read_EEPROM_value( ANT_BASELENGTH, value);
-  if( value < 0.5f) // not acceptable
+  if( not( value >= 0.5f)) // not acceptable, also NaN
     {
       value = 1.0f;
       bool success = write_EEPROM_value( ANT_BASELENGTH, value);
@@ -213,16 +213,7 @@ bool EEPROM_convert( EEPROM_PARAMETER_ID id, EEPROM_data_t & EEPROM_value, float
     case WIND_TC:
     case MEAN_WIND_TC:
       if( read)
-	{
-	  value = (float)(EEPROM_value.u16) / 655.36f;
-	  // these are divisors of the variometer filter frequencies: zero gave
-	  // an infinite coefficient. (Wind time constants below 0.25 have a
-	  // special meaning and stay as they are.)
-	  if( ( id == VARIO_TC || id == VARIO_P_TC) && value < 0.1f)
-	    value = 0.1f;
-	  if( id == VARIO_INT_TC && value < 1.0f)
-	    value = 1.0f;
-	}
+	value = (float)(EEPROM_value.u16) / 655.36f;
       else
 	EEPROM_value.u16 = to_u16( value * 655.36f);
       break;

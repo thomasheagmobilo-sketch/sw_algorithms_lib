@@ -26,6 +26,7 @@
 #include "embedded_math.h"
 #include "ascii_support.h"
 #include <stdlib.h>
+#include <float.h>
 
 static ROM char ASCIItable[]="zyxwvutsrqponmlkjihgfedcba9876543210123456789abcdefghijklmnopqrstuvwxyz";
 ROM char HEX[]="0123456789ABCDEF";
@@ -233,7 +234,9 @@ float my_atof(const char* s)
         ++s;
       }
 
-    float v = 0.0f;
+    // calculated in double (software on the sensor) and range checked: an
+    // overflow or a denormal in the FPU raises an exception and a reset
+    double v = 0.0;
     while (is_digit(*s))
       {
         v = v * 10.0 + (*s - '0');
@@ -270,13 +273,18 @@ float my_atof(const char* s)
                 ++s;
               }
 
-            float scale = 1.0f;
+            double scale = 1.0;
             e *= es;
             while (e > 0) { scale *= 10.0; --e; }
             while (e < 0) { scale *= 0.1; ++e; }
-            v *= scale;
+            if (v != 0.0)
+              v *= scale;
         }
 
-    return sign * v;
+    if (v > FLT_MAX)
+      return sign * __builtin_inff(); // the caller rejects it
+    if (v < FLT_MIN)
+      return 0.0f;
+    return sign * (float)v;
 }
 

@@ -51,7 +51,7 @@ public:
 	 atmosphere (101325.0f),
 	 variometer(),
 	 internal_wind_observer( SLOW_SAMPLING_TIME / 30.0f),
-	 user_wind_observer( SLOW_SAMPLING_TIME / configuration( MEAN_WIND_TC) ),
+	 user_wind_observer( SLOW_SAMPLING_TIME / time_constant( MEAN_WIND_TC, 0.25f) ),
 	 airborne_detector(),
 	 air_pressure_resampler_100Hz_10Hz(0.025f), // = 2.5 Hz @ 100Hz
 	 pitot_pressure(0.0f),
@@ -67,7 +67,7 @@ public:
 	 GNSS_negative_altitude( ZERO),
 	 GNSS_fix_type( 0),
 	 GNSS_type(GNSS_TYPE_NOT_DEFINED),
-	 vario_integrator( SLOW_SAMPLING_TIME / configuration( VARIO_INT_TC) ),
+	 vario_integrator( SLOW_SAMPLING_TIME / time_constant( VARIO_INT_TC, 1.0f) ),
 	 TAS_averager(1.0f / 1.0f / 100.0f),
 	 IAS_averager(1.0f / 1.0f / 100.0f)
   {};
@@ -75,7 +75,7 @@ public:
   void tune(void)
   {
     variometer.tune();
-    vario_integrator.tune( SLOW_SAMPLING_TIME / configuration( VARIO_INT_TC) );
+    vario_integrator.tune( SLOW_SAMPLING_TIME / time_constant( VARIO_INT_TC, 1.0f) );
     user_wind_observer.tune();
     ahrs.tune();
 #if DEVELOPMENT_ADDITIONS

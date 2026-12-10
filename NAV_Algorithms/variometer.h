@@ -43,6 +43,7 @@
 #include "pt2.h"
 #include "HP_LP_fusion.h"
 #include "delay_line.h"
+#include "persistent_data.h"
 
 //! this class is responsible for all glider flight data
 class variometer_t
@@ -50,8 +51,8 @@ class variometer_t
 public:
   variometer_t( void)
   :
-    vario_averager_pressure( FAST_SAMPLING_TIME / configuration( VARIO_P_TC)),
-    vario_averager_GNSS( FAST_SAMPLING_TIME / configuration( VARIO_TC)),
+    vario_averager_pressure( FAST_SAMPLING_TIME / time_constant( VARIO_P_TC, 0.1f)),
+    vario_averager_GNSS( FAST_SAMPLING_TIME / time_constant( VARIO_TC, 0.1f)),
     kinetic_energy_differentiator( 1.0f, FAST_SAMPLING_TIME),
     KalmanVario_GNSS( 0.0f, 0.0f, 0.0f, - GRAVITY),
     specific_energy_differentiator( 1.0f, FAST_SAMPLING_TIME),
@@ -73,8 +74,8 @@ public:
 
   void tune( void)
   {
-    vario_averager_pressure.tune( FAST_SAMPLING_TIME / configuration( VARIO_P_TC));
-    vario_averager_GNSS.tune( FAST_SAMPLING_TIME / configuration( VARIO_TC));
+    vario_averager_pressure.tune( FAST_SAMPLING_TIME / time_constant( VARIO_P_TC, 0.1f));
+    vario_averager_GNSS.tune( FAST_SAMPLING_TIME / time_constant( VARIO_TC, 0.1f));
   }
 
     void update_at_100Hz
