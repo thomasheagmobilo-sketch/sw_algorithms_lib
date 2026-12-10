@@ -120,7 +120,9 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
   CAN_send(p, 1);
 
   p.id=CAN_Id_Atmosphere;
-  p.data_f[0] = m.static_pressure;
+  // with the "QNH-delta" correction, as the altitude in the NMEA output:
+  // inverse of atmosphere_t::get_negative_pressure_altitude()
+  p.data_f[0] = 101325.0f * powf( 1.0f - x.pressure_altitude / 44330.77f, 5.255877f);
   p.data_f[1] = x.air_density;
   CAN_send(p, 1);
 
@@ -182,7 +184,7 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
 
   p.id=CAN_Id_GPS_Trk_Spd;
   // heading handled in degrees
-  p.data_f[0] = x.ground_track;
+  p.data_f[0] = x.ground_track < 0.0f ? x.ground_track + 2.0f * M_PI_F : x.ground_track; // 0 .. 2 pi
   p.data_f[1] = x.ground_speed;
   CAN_send(p, 1);
 
@@ -192,19 +194,22 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
   p.data_b[1] = c.sat_fix_type & 0x03;
   CAN_send(p, 1);
 
-#if SUPPORT_D_GNSS_ACCURACY
+  // heading and relative position belong to every D-GNSS fix, only the
+  // accuracy values need SUPPORT_D_GNSS_ACCURACY
   if( c.sat_fix_type & SAT_HEADING)
     {
+#if SUPPORT_D_GNSS_ACCURACY
       p.id=CAN_Id_GPS_Accuracy;
       p.dlc=8;
       p.data_f[0] = accuracy.relPosAccLen;
-      p.data_f[1] = accuracy.relPosHeadingAcc;
+      p.data_f[1] = accuracy.relPosHeadingAcc * (M_PI_F / 180.0f); // receiver reports degrees
       CAN_send(p, 1);
+#endif
 
       p.id=CAN_Id_GPS_RelPos_D_Length;
       p.dlc=8;
       p.data_f[0] = c.relPosNED[DOWN];
-      p.data_f[1] = accuracy.relPosLength;
+      p.data_f[1] = SQRT( SQR( c.relPosNED[NORTH]) + SQR( c.relPosNED[EAST]) + SQR( c.relPosNED[DOWN]));
       CAN_send(p, 1);
 
       p.id=CAN_Id_GPS_Heading;
@@ -219,7 +224,6 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
       CAN_send(p, 1);
 
     }
-#endif
 
   p.id=CAN_Id_SystemState;
   p.dlc=8;

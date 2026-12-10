@@ -153,7 +153,7 @@ void format_RMC (const D_GNSS_coordinates_t &coordinates, float ground_speed, fl
   *p++ = ((coordinates.year)%100) / 10 + '0';
   *p++ = ((coordinates.year)%100) % 10 + '0';
 
-  append_string( p, ",,,A");
+  append_string( p, (coordinates.sat_fix_type & 1) != 0 ? ",,,A" : ",,,N"); // mode
   p = NMEA_append_tail ( line_start);
 }
 
@@ -237,15 +237,18 @@ void format_PLARF ( const char * fw_version, char * &p)
 
 ROM char PLARA[]="$PLARA,";
 
-void format_PLARA ( float roll, float pitch, float yaw, char * &p)
+void format_PLARA ( float roll, float pitch, float yaw, char * &p, bool attitude_valid = true)
 {
   char * line_start = p;
   append_string( p, PLARA);
 
-  to_ascii_n_decimals( roll * RAD_TO_DEGREE, 1, p);
+  // a blocked horizon: empty fields, "0,0" would read as wings level
+  if( attitude_valid)
+    to_ascii_n_decimals( roll * RAD_TO_DEGREE, 1, p);
 
   append_string( p, ",");
-  to_ascii_n_decimals( pitch * RAD_TO_DEGREE, 1, p);
+  if( attitude_valid)
+    to_ascii_n_decimals( pitch * RAD_TO_DEGREE, 1, p);
 
   if( yaw < 0.0f)
     yaw += 6.2832f;
@@ -384,7 +387,7 @@ bool NMEA_checksum( const char *line)
  }
 
 //! this procedure formats all our NMEA sequences
-void format_NMEA_string_fast( const state_vector_t &output_data, string_buffer_t &NMEA_buf, bool horizon_available)
+void format_NMEA_string_fast( const state_vector_t &output_data, string_buffer_t &NMEA_buf, bool horizon_available, bool wind_valid)
 {
   char *next = NMEA_buf.string + NMEA_buf.length;
 
@@ -392,7 +395,7 @@ void format_NMEA_string_fast( const state_vector_t &output_data, string_buffer_t
   if( horizon_available)
     format_PLARA(output_data.euler.roll, output_data.euler.pitch, output_data.euler.yaw, next);
   else
-    format_PLARA( ZERO, ZERO, output_data.euler.yaw, next);
+    format_PLARA( ZERO, ZERO, output_data.euler.yaw, next, false);
 
   // report instant and average total-energy-compensated variometer, pressure altitude, TAS
   format_PLARV ( output_data.vario,
@@ -402,8 +405,10 @@ void format_NMEA_string_fast( const state_vector_t &output_data, string_buffer_t
 		 output_data.G_load,
 		 next);
 
-  // instant wind
-  format_PLARW (output_data.user_wind[NORTH], output_data.user_wind[EAST], 'I', next);
+  // instant wind. Without a fix it is old or not there at all: receivers do not
+  // look at the status letter, so send nothing
+  if( wind_valid)
+    format_PLARW (output_data.user_wind[NORTH], output_data.user_wind[EAST], 'I', next);
 
 //  assert(   next - NMEA_buf.string < string_buffer_t::BUFLEN);
   NMEA_buf.length = next - NMEA_buf.string;
@@ -427,7 +432,8 @@ void format_NMEA_string_slow( const measurement_data_t &m, const D_GNSS_coordina
   format_PLARD( output_data.air_density, 'M', next);
 
   // average wind
-  format_PLARW (output_data.user_wind_average[NORTH], output_data.user_wind_average[EAST], 'A', next);
+  if( (c.sat_fix_type & 0x03) != 0)
+    format_PLARW (output_data.user_wind_average[NORTH], output_data.user_wind_average[EAST], 'A', next);
 
   format_PLARF( fw_version, next);
 

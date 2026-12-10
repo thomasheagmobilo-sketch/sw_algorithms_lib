@@ -65,7 +65,9 @@ void navigator_t::update_at_100Hz (
 
   // without a fix the ground speed is zero and "wind" would be our own
   // airspeed, reversed: keep the last wind instead
-  if( GNSS_fix_type != 0)
+  // a dead or blocked pitot reads (almost) zero in flight and does the same
+  bool airspeed_plausible = not( airborne_detector.is_airborne() && (IAS < 10.0f));
+  if( (GNSS_fix_type != 0) && airspeed_plausible)
     {
       internal_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
       user_wind_observer.process_at_100_Hz( GNSS_velocity_3d - heading_vector * TAS);
@@ -77,7 +79,7 @@ void navigator_t::update_at_100Hz (
       heading_vector,
       GNSS_negative_altitude,
       atmosphere.get_negative_pressure_altitude(),
-      IAS,
+      TAS, // kinetic energy needs the true airspeed
       internal_wind_observer.get_speed_compensator_wind(),
       (GNSS_fix_type != 0)
       );

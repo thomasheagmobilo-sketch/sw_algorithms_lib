@@ -84,7 +84,7 @@ public:
 	const float3vector &heading_vector,
 	float GNSS_altitude,
 	float pressure_altitude,
-	float IAS,
+	float TAS,
 	const float3vector &wind_average,
 	bool GNSS_fix_avaliable
     );

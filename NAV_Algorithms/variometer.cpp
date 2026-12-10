@@ -33,7 +33,7 @@ void variometer_t::update_at_100Hz (
     const float3vector &heading_vector,
     float GNSS_negative_altitude,
     float negative_pressure_altitude,
-    float IAS,
+    float TAS,
     const float3vector &speed_compensator_wind,
     bool GNSS_fix_available
   )
@@ -52,7 +52,7 @@ void variometer_t::update_at_100Hz (
   float vario_uncompensated_pressure = KalmanVario_pressure.update (
       negative_pressure_altitude, ahrs_acceleration[DOWN]);
 #endif
-  float speed_compensation_IAS = kinetic_energy_differentiator.respond ( IAS * IAS * ONE_DIV_BY_GRAVITY_TIMES_2);
+  float speed_compensation_IAS = kinetic_energy_differentiator.respond ( TAS * TAS * ONE_DIV_BY_GRAVITY_TIMES_2);
   vario_averager_pressure.respond ( speed_compensation_IAS - vario_uncompensated_pressure); // -> positive on positive energy gain
 
   // The GNSS Kalman filter stood still during an outage: restart it at the

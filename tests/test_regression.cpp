@@ -695,6 +695,22 @@ static void test_compass_rotation( void)
 	 && fabsf( after[2] - before[2]) < 1e-6f, "compass: matrix follows a new orientation");
 }
 
+static void test_output_of_invalid_values( void)
+{
+  state_vector_t x = {};
+  x.euler.roll = 0.8f;
+  string_buffer_t buffer;
+  buffer.length = 0;
+  format_NMEA_string_fast( x, buffer, false, false);
+  buffer.string[buffer.length] = 0;
+  check( strstr( buffer.string, "$PLARA,,,0.0*") != 0, "NMEA: blocked horizon sends empty roll and pitch");
+  check( strstr( buffer.string, "PLARW") == 0, "NMEA: no wind without a fix");
+  buffer.length = 0;
+  format_NMEA_string_fast( x, buffer, true, true);
+  buffer.string[buffer.length] = 0;
+  check( strstr( buffer.string, "$PLARA,45.8,") != 0 && strstr( buffer.string, "PLARW") != 0, "NMEA: valid values are sent");
+}
+
 static void test_pressure_altitude( void)
 {
   const float p[] = { 105000.0f, 101325.0f, 89874.6f, 54019.9f, 37600.9f, 30089.6f };
@@ -757,6 +773,7 @@ int main( void)
   test_eeprom_power_cut_swap();
   test_uncalibrated_external_magnetometer(); // before the external one is calibrated
   test_compass_rotation();
+  test_output_of_invalid_values();
   test_compass_degenerate();
   test_compass_external();
   test_wing_tilt();
