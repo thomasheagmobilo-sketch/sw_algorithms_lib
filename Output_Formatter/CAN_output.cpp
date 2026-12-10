@@ -149,44 +149,51 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
   p.data_b[4] = (uint8_t)(x.flight_mode);
   CAN_send(p, 1);
 
+  // The GNSS tasks have a lower priority: sending may let them run. Take one
+  // copy of all their values under the guard
+  ACQUIRE_GNSS_DATA_GUARD();
+  const uint16_t year = c.year + 2000; // GNSS reports only 2000 + x
+  const uint8_t month = c.month, day = c.day, hour = c.hour, minute = c.minute, second = c.second;
+  const double latitude = c.latitude, longitude = c.longitude;
+  const float speed_accuracy = c.speed_acc, MSL_altitude = c.GNSS_MSL_altitude;
+  const float geo_separation = c.geo_sep_dm * 0.1f; // dm -> m
+  const uint8_t satellites = c.SATS_number, fix_type = c.sat_fix_type;
+  const float relative_north = c.relPosNED[NORTH], relative_east = c.relPosNED[EAST];
+  const float relative_down = c.relPosNED[DOWN], relative_heading = c.relPosHeading;
+#if SUPPORT_D_GNSS_ACCURACY
+  const float length_accuracy = accuracy.relPosAccLen, heading_accuracy = accuracy.relPosHeadingAcc;
+#endif
+  RELEASE_GNSS_DATA_GUARD();
+
   p.id=CAN_Id_Sensor_Health;
   p.dlc=8;
   p.data_f[0] = x.magnetic_disturbance;
-  p.data_f[1] = c.speed_acc;
+  p.data_f[1] = speed_accuracy;
   CAN_send(p, 1);
 
   p.id=CAN_Id_GPS_Date_Time;
   p.dlc=7;
+  p.data_h[0] = year;
+  p.data_b[2] = month;
+  p.data_b[3] = day;
+  p.data_b[4] = hour;
+  p.data_b[5] = minute;
+  p.data_b[6] = second;
+  CAN_send(p, 1);
 
-  ACQUIRE_GNSS_DATA_GUARD();
+  p.id=CAN_Id_GPS_Lat;
+  p.dlc=8;
+  p.data_d = latitude * M_PI / 180.0; // latitude handled in degrees internally
+  CAN_send(p, 1);
 
-  p.data_h[0] = c.year + 2000; // GNSS reports only 2000 + x
-  p.data_b[2] = c.month;
-  p.data_b[3] = c.day;
-  p.data_b[4] = c.hour;
-  p.data_b[5] = c.minute;
-  p.data_b[6] = c.second;
-
-  {
-    CANpacket q( CAN_Id_GPS_Lat, 8);
-    // latitude handled in degrees internally
-    q.data_d = c.latitude * M_PI / 180.0;
-
-    CANpacket r( CAN_Id_GPS_Lon, 8);
-    // longitude handled in degrees internally
-    r.data_d = c.longitude * M_PI / 180.0;
-
-    RELEASE_GNSS_DATA_GUARD();
-
-    CAN_send(p, 1);
-    CAN_send(q, 1);
-    CAN_send(r, 1);
-  }
+  p.id=CAN_Id_GPS_Lon;
+  p.data_d = longitude * M_PI / 180.0;
+  CAN_send(p, 1);
 
   p.id=CAN_Id_GPS_Alt;
   p.dlc=8;
-  p.data_f[0] = c.GNSS_MSL_altitude;
-  p.data_f[1] = c.geo_sep_dm * 0.1f; // dm -> m
+  p.data_f[0] = MSL_altitude;
+  p.data_f[1] = geo_separation;
   CAN_send(p, 1);
 
   p.id=CAN_Id_GPS_Trk_Spd;
@@ -197,37 +204,37 @@ void CAN_output ( const measurement_data_t &m, const D_GNSS_coordinates_t &c, st
 
   p.id=CAN_Id_GPS_Sats;
   p.dlc=2;
-  p.data_b[0] = c.SATS_number;
-  p.data_b[1] = c.sat_fix_type & 0x03;
+  p.data_b[0] = satellites;
+  p.data_b[1] = fix_type & 0x03;
   CAN_send(p, 1);
 
   // heading and relative position belong to every D-GNSS fix, only the
   // accuracy values need SUPPORT_D_GNSS_ACCURACY
-  if( c.sat_fix_type & SAT_HEADING)
+  if( fix_type & SAT_HEADING)
     {
 #if SUPPORT_D_GNSS_ACCURACY
       p.id=CAN_Id_GPS_Accuracy;
       p.dlc=8;
-      p.data_f[0] = accuracy.relPosAccLen;
-      p.data_f[1] = accuracy.relPosHeadingAcc * (M_PI_F / 180.0f); // receiver reports degrees
+      p.data_f[0] = length_accuracy;
+      p.data_f[1] = heading_accuracy * (M_PI_F / 180.0f); // receiver reports degrees
       CAN_send(p, 1);
 #endif
 
       p.id=CAN_Id_GPS_RelPos_D_Length;
       p.dlc=8;
-      p.data_f[0] = c.relPosNED[DOWN];
-      p.data_f[1] = SQRT( SQR( c.relPosNED[NORTH]) + SQR( c.relPosNED[EAST]) + SQR( c.relPosNED[DOWN]));
+      p.data_f[0] = relative_down;
+      p.data_f[1] = SQRT( SQR( relative_north) + SQR( relative_east) + SQR( relative_down));
       CAN_send(p, 1);
 
       p.id=CAN_Id_GPS_Heading;
       p.dlc=4;
-      p.data_f[0] = c.relPosHeading;
+      p.data_f[0] = relative_heading;
       CAN_send(p, 1);
 
       p.id=CAN_Id_GPS_RelPos_NE;
       p.dlc=8;
-      p.data_f[0] = c.relPosNED[NORTH];
-      p.data_f[1] = c.relPosNED[EAST];
+      p.data_f[0] = relative_north;
+      p.data_f[1] = relative_east;
       CAN_send(p, 1);
 
     }
