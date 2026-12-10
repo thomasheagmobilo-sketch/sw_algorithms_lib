@@ -240,6 +240,19 @@ static void test_ascii_formatting( void)
     }
 }
 
+static void test_format_integer( void)
+{
+  const int32_t values[] = { 0, 7, -7, 10, 100, -1005, 2147483647, -2147483647 - 1 };
+  for( int32_t value : values)
+    {
+      char buffer[16], expected[16];
+      char *end = buffer;
+      format_integer( end, value);
+      snprintf( expected, sizeof( expected), "%ld", (long)value);
+      check( strcmp( buffer, expected) == 0 && end == buffer + strlen( expected), "format_integer: same as printf");
+    }
+}
+
 static void test_PLARS_bugs( void)
 {
   // bugs factor 1.0 .. 1.5 is sent as percent 0 .. 50
@@ -719,6 +732,7 @@ int main( void)
   test_normalize();
   test_least_square_fit();
   test_ascii_formatting();
+  test_format_integer();
   test_PLARS_bugs();
   test_parameter_names();
   test_CAN_packet_compare();

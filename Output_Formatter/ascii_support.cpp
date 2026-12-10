@@ -196,21 +196,26 @@ char * my_ftoa( char * target, float value)
  }
 
 //! signed integer to ASCII returning the string end
+// Not recursive: every digit cost 32 bytes of stack, and the most negative
+// number (a float far out of range converts to it) never ended.
 void format_integer( char * &s, int32_t value)
 {
+  uint32_t magnitude = (uint32_t) value;
   if( value < 0)
     {
       *s++='-';
-      format_integer( s, -value);
-      return;
+      magnitude = 0u - magnitude;
     }
-  if( value < 10)
-      *s++ = value + '0';
-    else
+  char digits[10];
+  unsigned count = 0;
+  do
     {
-      format_integer( s, value / 10);
-      *s++ = value % 10 + '0';
+      digits[count++] = (char)('0' + magnitude % 10u);
+      magnitude /= 10u;
     }
+  while( magnitude != 0u);
+  while( count > 0)
+    *s++ = digits[--count];
   *s=0;
 }
 
