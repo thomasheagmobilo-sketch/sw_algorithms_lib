@@ -14,6 +14,7 @@
 #include "Linear_Least_Square_Fit.h"
 #include "ascii_support.h"
 #include "pt2.h"
+#include "earth_induction_model.h"
 #include "NMEA_format.h"
 #include "persistent_data.h"
 #include "generic_CAN_driver.h"
@@ -465,6 +466,20 @@ static void test_input_limits( void)
   check( bad == 0, "quaternion: pitch finite near 90 degrees");
 }
 
+static void test_induction_model( void)
+{
+  // reference values computed from WMM2020 (World_Magnetic_Model_design/WMM.COF), date 2024.0
+  struct { double lat, lon; float declination, inclination; } places[] =
+    { { 49.7, 8.66, 3.49f, 65.52f }, { -44.5, 170.0, 24.87f, -69.81f }, { -41.3, 174.75, 23.12f, -66.48f } };
+  earth_induction_model_t model;
+  for( auto &p : places)
+    {
+      induction_values v = model.get_induction_data_at( p.lat, p.lon);
+      check( v.valid && fabsf( v.declination - p.declination) < 0.7f, "induction model: declination");
+      check( v.valid && fabsf( v.inclination - p.inclination) < 0.7f, "induction model: inclination");
+    }
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -481,6 +496,7 @@ int main( void)
   test_AHRS_zero_baselength();
   test_microphone_analysis();
   test_input_limits();
+  test_induction_model();
 
   printf( "%u checks, %u failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
