@@ -1076,6 +1076,45 @@ static void test_wind_with_dead_sensors( void)
   delete navigator;
 }
 
+// a new time constant must not move the output
+static void test_filter_retune( void)
+{
+  pt2<float,float> filter( 0.01f / 2.0f);
+  for( unsigned i = 0; i < 6000; ++i)
+    filter.respond( 2.0f);
+  bool steady = true;
+  const float time_constants[] = { 4.0f, 2.0f, 30.0f, 15.0f, 60.0f};
+  for( float tc : time_constants)
+    {
+      filter.tune( 0.01f / tc);
+      for( unsigned i = 0; i < 100; ++i)
+	if( fabsf( filter.respond( 2.0f) - 2.0f) > 0.05f)
+	  steady = false;
+    }
+  check( steady, "filter: output continuous across a new time constant");
+}
+
+// restart in the air: the airspeed appears at once, the vario must not
+static void test_vario_start_in_flight( void)
+{
+  variometer_t * vario = new variometer_t;
+  vario->tune();
+  vario->reset( -1000.0f, -1000.0f);
+  float3vector velocity, acceleration, heading, wind;
+  velocity[0] = 35.0f;
+  heading[0] = 1.0f;
+  float largest = 0.0f;
+  for( unsigned i = 0; i < 600; ++i)
+    {
+      float TAS = ( i >= 300 && i < 400) ? 0.0f : 35.0f; // pitot dies and returns
+      vario->update_at_100Hz( velocity, acceleration, heading, -1000.0f, -1000.0f, TAS, wind, false);
+      largest = fmaxf( largest, fabsf( vario->get_vario_pressure()));
+    }
+  printf( "  vario after start in flight: at most %.2f m/s\n", (double)largest);
+  check( largest < 1.0f, "vario: no spike from a start or pitot change in flight");
+  delete vario;
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -1113,6 +1152,8 @@ int main( void)
   test_AHRS_circling_without_GNSS();
   test_orientation_setup_commands();
   test_wind_with_dead_sensors();
+  test_filter_retune();
+  test_vario_start_in_flight();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);

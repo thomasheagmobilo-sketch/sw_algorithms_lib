@@ -170,6 +170,7 @@ private:
 	pt2<float,float> vario_averager_pressure;
 	pt2<float,float> vario_averager_GNSS;
 	differentiator<float,float>kinetic_energy_differentiator;
+	float previous_TAS = 0.0f;
 	KalmanVario_PVA_t KalmanVario_GNSS;
 
 	differentiator<float,float>specific_energy_differentiator;

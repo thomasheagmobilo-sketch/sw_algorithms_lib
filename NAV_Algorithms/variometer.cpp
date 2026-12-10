@@ -52,7 +52,13 @@ void variometer_t::update_at_100Hz (
   float vario_uncompensated_pressure = KalmanVario_pressure.update (
       negative_pressure_altitude, ahrs_acceleration[DOWN]);
 #endif
-  float speed_compensation_IAS = kinetic_energy_differentiator.respond ( TAS * TAS * ONE_DIV_BY_GRAVITY_TIMES_2);
+  // 10 m/s within 10 ms is no flight but a start or restart in the air or a
+  // pitot dying or coming back: not a change of energy, no vario spike for it
+  float kinetic_energy = TAS * TAS * ONE_DIV_BY_GRAVITY_TIMES_2;
+  if( fabsf( TAS - previous_TAS) > 10.0f)
+    kinetic_energy_differentiator.initialize( kinetic_energy);
+  previous_TAS = TAS;
+  float speed_compensation_IAS = kinetic_energy_differentiator.respond ( kinetic_energy);
   vario_averager_pressure.respond ( speed_compensation_IAS - vario_uncompensated_pressure); // -> positive on positive energy gain
 
   // The GNSS Kalman filter stood still during an outage: restart it at the

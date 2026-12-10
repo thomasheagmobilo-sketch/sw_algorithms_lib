@@ -78,6 +78,10 @@ public:
 		b0 *= delta;
 		b1 *= delta;
 		b2 *= delta;
+
+		// the state depends on the coefficients: keep the output where it
+		// is, or a new time constant makes vario and wind jump
+		very_old = old = output * (ONE / ( ONE + a1 + a2));
 	}
 	void settle( const datatype &present_input)
 	{
