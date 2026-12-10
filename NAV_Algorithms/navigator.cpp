@@ -171,7 +171,7 @@ void navigator_t::update_GNSS_data (const D_GNSS_coordinates_t &coordinates)
 }
 
 // to be called at 10 Hz
-bool navigator_t::update_at_10Hz ()
+bool navigator_t::update_at_10Hz ( bool static_pressure_valid)
 {
   atmosphere.update_density( -GNSS_negative_altitude, GNSS_fix_type > 0);
 
@@ -206,7 +206,8 @@ bool navigator_t::update_at_10Hz ()
       if( airborne_detector.detect_just_landed())
 	landing_detected_here = true;
 
-      if( airborne_detector.is_airborne() && variometer.GNSS_altitude_is_current())
+      // a failed pressure sensor leaves its last value: not a measurement
+      if( static_pressure_valid && airborne_detector.is_airborne() && variometer.GNSS_altitude_is_current())
 	atmosphere.air_density_metering(
 	    air_pressure_resampler_100Hz_10Hz.get_output(),
 	    variometer.get_filtered_GNSS_altitude());

@@ -529,6 +529,13 @@ void AHRS_type::handle_magnetic_induction (
   if (external_mag_valid && external_compass_calibrator_3D.is_measured())
     {
       body_induction = external_compass_calibrator_3D.calibrate ( external_induction_measurement);
+
+      // Keep the filter of the internal sensor current. It may change only
+      // while turning: after a dropout of the external sensor it would deliver
+      // the heading of long ago for a long time
+      float3vector internal = compass_calibrator_3D.calibrate ( induction_measurement);
+      for( unsigned i=0; i<3; ++i)
+	mag_filter[i].set( internal[i]);
     }
   else
     {

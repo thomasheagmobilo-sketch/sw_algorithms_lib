@@ -767,6 +767,27 @@ static void test_compass_external( void)
   check( ! accepted, "external compass: stuck sensor is rejected");
 }
 
+// the external sensor drops out after a heading change in straight flight: the
+// internal one has to deliver the present field, not the one of long ago
+static void test_external_magnetometer_dropout( void)
+{
+  AHRS_type * ahrs = new AHRS_type( 0.01f);
+  float3vector acc, gyro, mag, mag_after_turn, external, nothing;
+  acc[2] = -9.81f;
+  mag[0] = 0.45f, mag[2] = 0.9f;
+  mag_after_turn[1] = -0.45f, mag_after_turn[2] = 0.9f;
+  external[1] = -22.0f, external[2] = 43.0f;
+  check( external_compass_calibrator_3D.is_measured(), "dropout test: external compass calibrated");
+  ahrs->attitude_setup( acc, mag);
+  for( unsigned i = 0; i < 200; ++i)
+    ahrs->update( gyro, acc, mag_after_turn, external, true, nothing, 0.0f, false, -1.0f);
+  ahrs->update( gyro, acc, mag_after_turn, external, false, nothing, 0.0f, false, -1.0f);
+  float3vector expected = compass_calibrator_3D.calibrate( mag_after_turn);
+  float3vector difference = ahrs->getBodyInduction() - expected;
+  check( difference.abs() < 0.05f, "external magnetometer: dropout falls back to the present field");
+  delete ahrs;
+}
+
 // ground setup of the sensor orientation: the wings must really have been tilted
 static void test_wing_tilt( void)
 {
@@ -1123,7 +1144,7 @@ static void cruise( navigator_t &navigator, unsigned seconds, float pitot, bool 
 	}
       navigator.update_at_100Hz( acc, mag, gyro, mag, false);
       if( i % 10 == 0)
-	navigator.update_at_10Hz();
+	navigator.update_at_10Hz( true);
     }
 }
 
@@ -1187,7 +1208,7 @@ static void test_horizon_pitching_without_GNSS( void)
       navigator->update_pitot( 0.5f * rho * V * V);
       navigator->update_at_100Hz( acc, mag, gyro, mag, false);
       if( i % 10 == 0)
-	navigator->update_at_10Hz();
+	navigator->update_at_10Hz( true);
       state_vector_t d = {};
       navigator->report_data( d);
       largest = fmaxf( largest, fabsf( d.euler.pitch - theta) * 180.0f / (float)M_PI);
@@ -1372,8 +1393,11 @@ static float warm_density( float h) { return warm_pressure( h) / ( 287.058f * ( 
 //! wait on the airfield at 400 m while the pressure changes by drift_Pa, then
 //! climb and optionally glide back. @return relative density error at the end
 static float density_error_after_flight( unsigned wait_seconds, float drift_Pa,
-					 float climb_rate, float top, float sink_rate)
+					 float climb_rate, float top, float sink_rate,
+					 unsigned frozen_ticks = 0, bool failure_reported = true)
 {
+  float frozen_pressure = 0.0f;
+  unsigned frozen = 0;
   navigator_t * navigator = new navigator_t;
   navigator->tune();
   navigator->set_attitude( 0.0f, 0.0f, 0.0f);
@@ -1400,6 +1424,14 @@ static float density_error_after_flight( unsigned wait_seconds, float drift_Pa,
       else
 	drift = drift_Pa * (float)tick / (float)ground;
       float pressure = warm_pressure( altitude) + drift;
+      bool sensor_failed = false;
+      if( flying && altitude > 500.0f && frozen < frozen_ticks) // sensor stops delivering
+	{
+	  if( frozen++ == 0)
+	    frozen_pressure = pressure;
+	  pressure = frozen_pressure;
+	  sensor_failed = failure_reported;
+	}
       D_GNSS_coordinates_t c = {};
       ms += 100;
       c.hour = ms / 3600000; c.minute = ms / 60000 % 60; c.second = ms / 1000 % 60; c.nano = ( ms % 1000) * 1000000;
@@ -1414,8 +1446,9 @@ static float density_error_after_flight( unsigned wait_seconds, float drift_Pa,
 	  navigator->update_pitot( flying ? 500.0f : 0.0f);
 	  navigator->update_at_100Hz( acc, mag, gyro, mag, false);
 	}
-      navigator->update_at_10Hz();
-      navigator->feed_QFF_density_metering( pressure, altitude); // as organizer_t does
+      navigator->update_at_10Hz( not sensor_failed);
+      if( not sensor_failed)
+	navigator->feed_QFF_density_metering( pressure, altitude); // as organizer_t does
       if( not flying && navigator->is_airborne())
 	airborne_at_the_airfield = true;
     }
@@ -1437,6 +1470,13 @@ static void test_density_measurement_around_takeoff( void)
 	  (double)( 100.0f * waited), (double)( 100.0f * winch));
   check( fabsf( waited) < 0.015f, "density: old ground data not in the first measurement");
   check( fabsf( winch) < 0.025f, "density: a winch circuit still gets a measurement");
+
+  // pressure sensor fails for 60 s during the climb and comes back
+  float reported = density_error_after_flight( 600, 0.0f, 2.0f, 1200.0f, 0.0f, 600);
+  float unnoticed = density_error_after_flight( 600, 0.0f, 2.0f, 1200.0f, 0.0f, 600, false);
+  printf( "  density error after a 60 s sensor failure: %.1f %%, if not skipped %.1f %%\n",
+	  (double)( 100.0f * reported), (double)( 100.0f * unnoticed));
+  check( fabsf( reported) < 0.015f, "density: frozen pressure of a failed sensor not used");
 }
 
 static void test_singular_matrix( void)
@@ -1466,6 +1506,7 @@ int main( void)
   test_compass_degenerate();
   test_compass_noisy_dead_sensor();
   test_compass_external();
+  test_external_magnetometer_dropout();
   test_wing_tilt();
   test_pressure_altitude();
   test_parameter_saturation();

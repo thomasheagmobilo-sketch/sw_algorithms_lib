@@ -247,7 +247,7 @@ public:
      * calculate wind data and vario average for "vario integrator"
      * @return true if a landing has just been detected
      */
-  bool update_at_10Hz( void);
+  bool update_at_10Hz ( bool static_pressure_valid);
 
     /**
        * @brief update on new navigation data from GNSS

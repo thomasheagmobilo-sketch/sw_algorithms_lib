@@ -391,7 +391,8 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
   //! the "SLOW" update of the observed properties
     bool organizer_t::update_at_10Hz( const D_GNSS_coordinates_t &c, const measurement_data_t &m)
     {
-      bool landing_detected_here = navigator.update_at_10Hz ();
+      bool static_pressure_valid = (system_state & MS5611_STATIC_AVAILABLE) != 0;
+      bool landing_detected_here = navigator.update_at_10Hz ( static_pressure_valid);
 
       if ( navigator.get_speed_accuracy_bad_status() == true )
         update_system_state_set(GNSS_VELOCITY_ACCURACY_BAD);
@@ -400,7 +401,8 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
   	update_system_state_clear(GNSS_VELOCITY_ACCURACY_BAD);
 
   	// this stuff can only be done with good GNSS quality
-  	navigator.feed_QFF_density_metering( m.static_pressure - QNH_offset, c.GNSS_MSL_altitude);
+  	if( static_pressure_valid)
+  	  navigator.feed_QFF_density_metering( m.static_pressure - QNH_offset, c.GNSS_MSL_altitude);
 
   	if( ++magnetic_induction_update_counter > MAGNETIC_UPDATE_TIME_TENTH_SECS) // every 15 minutes
   	  {
