@@ -38,8 +38,9 @@ typedef uint64_t measurement_type;
 #define MINIMUM_ALTITUDE_RANGE		250.0f
 #define MAXIMUM_ALTITUDE_RANGE		500.0f
 #define AIR_DENSITY_DECIMATION		20
-#define MIN_DENSITY_SLOPE		-1.3e-4f // kg/m^3 per m, standard atmosphere about -1.0e-4
-#define MAX_DENSITY_SLOPE		-0.7e-4f
+// kg/m^3 per m, standard atmosphere: -1.2e-4 at sea level, -0.5e-4 at 10 km
+#define MIN_DENSITY_SLOPE		-1.4e-4f
+#define MAX_DENSITY_SLOPE		-0.45e-4f
 #define MIN_DENSITY_CORRECTION		0.8f
 #define MAX_DENSITY_CORRECTION		1.2f
 
