@@ -109,17 +109,15 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
   if( density_over_altitude_fit.get_count() > 6)
     density_over_altitude_fit.forget_older_data();
 
+  // Only the correction factor to the standard atmosphere, averaged over the
+  // last measurements. A regression of density over altitude was used before:
+  // measurements from about the same altitude gave it any slope, and the
+  // factor changes by about 1 % over 3000 m anyway.
   if( density_over_altitude_fit.get_count() > 2)
     {
-      linear_least_square_result< float> result;
-      density_over_altitude_fit.evaluate( result);
-      // Measurements from about the same altitude (ridge soaring) give a line
-      // with any slope: use it only if the atmosphere can be like that.
-      if( (result.slope > MIN_DENSITY_SLOPE) && (result.slope < MAX_DENSITY_SLOPE))
-	{
-	  air_data.density_offset = result.y_offset;
-	  air_data.density_slope = result.slope;
-	}
+      float h = density_over_altitude_fit.get_mean_x();
+      air_data.density_correction = density_over_altitude_fit.get_mean_y()
+	  / (h * h * 0.000000003547494f - 0.000115412739613f * h + 1.224096628212817f);
     }
 
   max_altitude = min_altitude = GNSS_altitude;
