@@ -139,6 +139,12 @@ public:
 	  return vario_averager_GNSS.get_output();
 	}
 
+	//! false right after start or a GNSS outage: the filtered altitude is old
+	bool GNSS_altitude_is_current( void) const
+	{
+	  return GNSS_availability_counter > GNSS_FIX_EVALUATION_DELAY;
+	}
+
 	float get_filtered_GNSS_altitude( void) const
 	{
 	  // the Kalman filter operates on *negative* altitude
