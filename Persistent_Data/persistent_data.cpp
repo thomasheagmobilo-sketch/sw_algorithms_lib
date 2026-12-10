@@ -83,6 +83,15 @@ bool ensure_EEPROM_parameter_integrity( void)
       ++parameter;
     }
 
+  // an unknown GNSS type stopped the firmware at every start
+  if( ( not read_EEPROM_value( GNSS_CONFIGURATION, value))
+      && ( ( value < (float)GNSS_M9N) || ( value > (float)GNSS_X20D)))
+    {
+      bool success = write_EEPROM_value( GNSS_CONFIGURATION, (float)GNSS_M9N);
+      if( not success)
+	return false;
+    }
+
   // avoid exception if antenna base length set too short or zero
   (void)read_EEPROM_value( ANT_BASELENGTH, value);
   if( value < 0.5f) // not acceptable
