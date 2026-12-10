@@ -101,10 +101,11 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
 
   air_data.valid = true;
 
-  density_over_altitude_fit.add_value( reference_altitude, density);
+  float correction = air_data.density_correction;
+  density_over_altitude_fit.add_value( reference_altitude, correction);
   if( result.variance_slope < MAX_ALLOWED_SLOPE_VARIANCE * 0.333f)
     // double weight if precision high
-    density_over_altitude_fit.add_value( reference_altitude, density);
+    density_over_altitude_fit.add_value( reference_altitude, correction);
 
   if( density_over_altitude_fit.get_count() > 6)
     density_over_altitude_fit.forget_older_data();
@@ -114,11 +115,7 @@ air_data_result air_density_observer_t::feed_metering( float pressure, float GNS
   // measurements from about the same altitude gave it any slope, and the
   // factor changes by about 1 % over 3000 m anyway.
   if( density_over_altitude_fit.get_count() > 2)
-    {
-      float h = density_over_altitude_fit.get_mean_x();
-      air_data.density_correction = density_over_altitude_fit.get_mean_y()
-	  / (h * h * 0.000000003547494f - 0.000115412739613f * h + 1.224096628212817f);
-    }
+    air_data.density_correction = density_over_altitude_fit.get_mean_y();
 
   max_altitude = min_altitude = GNSS_altitude;
   density_QFF_calculator.reset();

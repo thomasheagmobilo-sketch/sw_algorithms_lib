@@ -104,7 +104,7 @@ public:
     float3matrix previous_mapping = sensor_mapping;
     q.get_rotation_matrix (sensor_mapping);
     if( sensor_mapping_valid)
-      rotate_compass_calibration( previous_mapping, sensor_mapping);
+      rotate_compass_calibration( previous_mapping, sensor_mapping, fine_tuning_applied);
     sensor_mapping_valid = true;
 
     float acc_calibration[6];
@@ -229,6 +229,7 @@ private:
   navigator_t navigator; 	//!< the container for all the algorithms
   float3matrix sensor_mapping; 	//!< sensor -> airframe rotation matrix
   bool sensor_mapping_valid = false;
+  bool fine_tuning_applied = false; //!< the new mapping comes from a fine tuning
   float pitot_offset; 		//!< pitot pressure sensor offset
   float pitot_span;   		//!< pitot pressure sensor span factor
   float3vector accelerometer_offset;	//!< zero G reading of the accelerometers

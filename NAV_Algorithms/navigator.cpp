@@ -79,7 +79,7 @@ void navigator_t::update_at_100Hz (
       heading_vector,
       GNSS_negative_altitude,
       atmosphere.get_negative_pressure_altitude(),
-      TAS, // kinetic energy needs the true airspeed
+      atmosphere.get_TAS_from_IAS_by_pressure( IAS), // kinetic energy needs the true airspeed
       internal_wind_observer.get_speed_compensator_wind(),
       (GNSS_fix_type != 0)
       );
@@ -142,8 +142,11 @@ bool navigator_t::update_at_10Hz ()
 
   if( GNSS_fix_type > 0)
     {
-      internal_wind_observer.process_at_10_Hz( ahrs);
-      user_wind_observer.process_at_10_Hz( ahrs);
+      if( not( airborne_detector.is_airborne() && (IAS < 10.0f))) // pitot dead or blocked
+	{
+	  internal_wind_observer.process_at_10_Hz( ahrs);
+	  user_wind_observer.process_at_10_Hz( ahrs);
+	}
 
       unsigned airborne_criteria_fulfilled = 0;
       if( abs( variometer.get_speed_compensation_GNSS()) > AIRBORNE_TRIGGER_SPEED_COMP)

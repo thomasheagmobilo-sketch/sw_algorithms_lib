@@ -293,7 +293,10 @@ bool organizer_t::on_command( communicator_command_t command, D_GNSS_coordinates
 		    break;
 
 		  fine_tune_sensor_orientation ( vector_average_collection);
+		  vector_average_collection = {}; // the "level" vector is from flight
+		  fine_tuning_applied = true;
 		  initialize_before_measurement ();
+		  fine_tuning_applied = false;
 		  initialize_after_first_measurement (coordinates, observations);
 		  fine_tune_sensor_attitude_in_progress = false;
 		  return true; // report significant config change

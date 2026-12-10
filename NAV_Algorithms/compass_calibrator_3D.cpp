@@ -233,6 +233,7 @@ bool compass_calibrator_3D_t::calculate( void)
 
   // switch the buffer before the status: the 100 Hz task may interrupt here
   buffer_used_for_calibration = next_buffer; // switch now in a thread-save manner
+  __asm__ volatile( "" ::: "memory"); // the compiler must not reorder the two
 
   switch( calibration_status)
   {

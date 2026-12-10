@@ -77,7 +77,8 @@
 
   }
 
-void rotate_compass_calibration( const float3matrix & old_mapping, const float3matrix & new_mapping)
+void rotate_compass_calibration( const float3matrix & old_mapping, const float3matrix & new_mapping,
+				 bool rotate_external)
 {
   float3matrix rotation; // new * transposed old
   bool changed = false;
@@ -100,6 +101,15 @@ void rotate_compass_calibration( const float3matrix & old_mapping, const float3m
 	parameters[i] = compass_calibrator_3D.get_current_parameters()[i];
       compass_calibrator_3D_t::rotate_parameters( parameters, rotation);
       permanent_data_file.store_data( MAG_SENSOR_XFER_MATRIX, 12, parameters);
+    }
+
+  if( rotate_external && external_compass_calibrator_3D.is_measured())
+    {
+      float parameters[12];
+      for( unsigned i = 0; i < 12; ++i)
+	parameters[i] = external_compass_calibrator_3D.get_current_parameters()[i];
+      compass_calibrator_3D_t::rotate_parameters( parameters, rotation);
+      permanent_data_file.store_data( EXT_MAG_SENSOR_XFER_MATRIX, 12, parameters);
     }
 
   // samples collected so far refer to the old airframe axes

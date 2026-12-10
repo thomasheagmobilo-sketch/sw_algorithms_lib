@@ -106,6 +106,12 @@ public:
   {
     return 1.0496346613e-5f * static_pressure + 0.1671546011f;
   }
+  //! TAS for the energy compensation of the pressure variometer: from the
+  //! pressure alone, so it does not jump when the GNSS fix comes or goes
+  float get_TAS_from_IAS_by_pressure( float IAS)
+  {
+    return IAS * SQRT( 1.225f / get_pressure_density( pressure));
+  }
   float get_density( void) const
   {
     if( GNSS_altitude_based_density_available)
