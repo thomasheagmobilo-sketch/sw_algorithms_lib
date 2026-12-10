@@ -902,6 +902,56 @@ static void test_time_constants( void)
   check( my_atof( "-12.5e2") == -1250.0f, "atof: normal value");
 }
 
+// No GNSS fix: in a coordinated turn the horizon is levelled against the
+// acceleration computed from airspeed and turn rate, as navigator_t does.
+static void test_AHRS_circling_without_GNSS( void)
+{
+  const float g = 9.81f, TAS = 28.0f;
+  bool holds = true;
+  const float banks[] = { 10.0f, 25.0f, 45.0f };
+  for( float degrees : banks)
+    {
+      const float bank = degrees * (float)M_PI / 180.0f;
+      const float turn_rate = g * tanf( bank) / TAS;
+      AHRS_type * ahrs = new AHRS_type( 0.01f);
+      ahrs->set_from_euler( bank + 0.087f, 0.0f, 0.0f); // starts 5 degrees off
+      float3vector gyro, acc, mag, none;
+      gyro[1] = turn_rate * sinf( bank);
+      gyro[2] = turn_rate * cosf( bank);
+      acc[2] = -g / cosf( bank);
+      for( unsigned i = 0; i < 18000; ++i) // 3 minutes
+	{
+	  float heading = turn_rate * 0.01f * (float)i;
+	  // earth field (north, 0, down) seen from the turning, banked aircraft
+	  float north = 0.45f, down = 0.89f;
+	  mag[0] = north * cosf( heading);
+	  float right = -north * sinf( heading);
+	  mag[1] =  right * cosf( bank) + down * sinf( bank);
+	  mag[2] = -right * sinf( bank) + down * cosf( bank);
+
+	  float3vector air_velocity, reference;
+	  air_velocity[0] = ahrs->get_north() * TAS;
+	  air_velocity[1] = ahrs->get_east()  * TAS;
+	  float3vector rotation = ahrs->get_body2nav() * gyro;
+	  reference = rotation.vector_multiply( air_velocity);
+	  reference[2] = 0.0f;
+
+	  ahrs->set_GNSS_acceleration_valid( false);
+	  ahrs->set_reference_acceleration_valid( true);
+	  ahrs->update( gyro, acc, mag, mag, false, reference, 0.0f, false, -1.0f);
+	}
+      eulerangle<float> e = ahrs->get_euler();
+      float roll_error = fabsf( e.roll - bank) * 180.0f / (float)M_PI;
+      float pitch_error = fabsf( e.pitch) * 180.0f / (float)M_PI;
+      if( ! ( roll_error < 2.0f && pitch_error < 2.0f))
+	holds = false;
+      printf( "  bank %2.0f: roll error %.2f, pitch error %.2f deg\n",
+	      (double)degrees, (double)roll_error, (double)pitch_error);
+      delete ahrs;
+    }
+  check( holds, "AHRS: horizon holds in circles without GNSS");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -936,6 +986,7 @@ int main( void)
   test_induction_model();
   test_density_limits();
   test_time_constants();
+  test_AHRS_circling_without_GNSS();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);
