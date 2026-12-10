@@ -44,7 +44,7 @@ void navigator_t::update_at_100Hz (
   if( not GNSS_acceleration_available)
     {
       reference_acceleration = {0};
-      if( IAS >= 10.0f)
+      if( IAS >= AIRBORNE_TRIGGER_SPEED) // not wind on the ground
 	{
 	  float3vector air_velocity;
 	  air_velocity[NORTH] = ahrs.get_north() * TAS;
@@ -110,8 +110,10 @@ void navigator_t::update_at_100Hz (
 void navigator_t::update_GNSS_data (const D_GNSS_coordinates_t &coordinates)
 {
   GNSS_fix_type = coordinates.sat_fix_type & 0x03;
+  if( (GNSS_fix_type & SAT_FIX) == 0) // a heading alone gives no position or velocity
+    GNSS_fix_type = SAT_FIX_NONE;
 
-  if ((coordinates.sat_fix_type & 0x03) == SAT_FIX_NONE) // presently no GNSS fix
+  if (GNSS_fix_type == SAT_FIX_NONE) // presently no GNSS fix
     {
       GNSS_velocity_3d = { 0 };
       GNSS_acceleration = { 0 };

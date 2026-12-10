@@ -339,7 +339,10 @@ void AHRS_type::update_compass (
   float3vector nav_acceleration = body2nav * acc;
   float3vector nav_induction = body2nav * body_induction;
 
-  nav_acceleration = GNSS_delay_compensation.respond(nav_acceleration);
+  // a GNSS acceleration is late, the airspeed based substitute is not
+  float3vector delayed_nav_acceleration = GNSS_delay_compensation.respond(nav_acceleration);
+  if( GNSS_acceleration_valid)
+    nav_acceleration = delayed_nav_acceleration;
 
   // calculate horizontal leveling error
   nav_correction[NORTH] = -nav_acceleration[EAST] + GNSS_acceleration[EAST];
@@ -367,6 +370,8 @@ void AHRS_type::update_compass (
   cross_acc_correction = // vector cross product GNSS-acc und INS-acc -> heading error
 	   + nav_acceleration[NORTH] * GNSS_acceleration[EAST]
 	   - nav_acceleration[EAST]  * GNSS_acceleration[NORTH];
+  if( not GNSS_acceleration_valid) // made from our own heading: tells nothing about it
+    cross_acc_correction = ZERO;
 
 #if ATTITUDE_ERROR_EVALUATED
   float3vector attitude_error_nav;
