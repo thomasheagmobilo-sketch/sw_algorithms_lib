@@ -147,7 +147,7 @@ typedef struct
   float3vector acceleration;  	//!< NED / m/s^2 (from GNSS velocity derivative)
   float  heading_motion;	//!< ground track in degrees
   float  speed_motion;		//!< ground speed m/s
-  float3vector relPosNED;	//!< vector from primary to secondary GNSS antenna
+  float3vector relPosNED;	//!< vector between the D-GNSS antennas, rear to front
   float relPosHeading;		//!< heading from D-GNSS
   float speed_acc;		//!< speed accuracy m/s
 
@@ -194,7 +194,7 @@ typedef struct
   int16_t geo_sep_dm; 		//!< (WGS ellipsoid height - elevation MSL) in 0.1m units
   uint16_t pDOP;		//!< Position dilution of precision 0.01 units
 
-  float3vector relPosNED;	//!< vector from primary to secondary GNSS antenna
+  float3vector relPosNED;	//!< vector between the D-GNSS antennas, rear to front
   float relPosHeading;		//!< heading from D-GNSS
 } D_GNSS_coordinates_t;
 
