@@ -58,8 +58,18 @@ void variometer_t::update_at_100Hz (
   // The GNSS Kalman filter stood still during an outage: restart it at the
   // present altitude, or the vario jumps when the fix is back
   if( GNSS_availability_counter == GNSS_FIX_EVALUATION_DELAY)
-    KalmanVario_GNSS.reset( GNSS_negative_altitude,
-			    KalmanVario_GNSS.get_x( KalmanVario_PVA_t::ACCELERATION_OFFSET)); // keep what was learned
+    {
+      KalmanVario_GNSS.reset( GNSS_negative_altitude,
+			      KalmanVario_GNSS.get_x( KalmanVario_PVA_t::ACCELERATION_OFFSET)); // keep what was learned
+      // the horizontal filters hold the velocity from before: in a turn it
+      // points somewhere else by now
+      float air_north = gnss_velocity[NORTH] - speed_compensator_wind[NORTH];
+      float air_east  = gnss_velocity[EAST]  - speed_compensator_wind[EAST];
+      Kalman_v_a_observer_N.reset( air_north);
+      Kalman_v_a_observer_E.reset( air_east);
+      specific_energy_differentiator.initialize(
+	  ( SQR( air_north) + SQR( air_east) + SQR( gnss_velocity[DOWN])) * ONE_DIV_BY_GRAVITY_TIMES_2);
+    }
 
   // prepare GNSS vario data if we have a stable sat fix
   if ( GNSS_availability_counter > GNSS_FIX_EVALUATION_DELAY)

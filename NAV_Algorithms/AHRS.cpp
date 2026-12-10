@@ -345,6 +345,11 @@ void AHRS_type::update_compass (
   nav_correction[NORTH] = -nav_acceleration[EAST] + GNSS_acceleration[EAST];
   nav_correction[EAST] = +nav_acceleration[NORTH] - GNSS_acceleration[NORTH];
 
+  // Turning without GNSS the centripetal acceleration cannot be told from a
+  // tilted horizon: rely on the gyros until the fix is back
+  if( (not GNSS_acceleration_valid) && (circling_state != STRAIGHT_FLIGHT))
+    nav_correction[NORTH] = nav_correction[EAST] = ZERO;
+
   // *******************************************************************************************************
   // calculate heading error depending on the present circling state
   // on state changes handle MAG auto calibration

@@ -121,7 +121,9 @@ public:
 
     if(( circling_state == CIRCLING))
       {
-        if( old_circling_state == TRANSITION) // when starting to circle
+        // not only from TRANSITION: without GNSS this runs not at all and the
+        // state may jump, the average would keep the previous thermal
+        if( old_circling_state != CIRCLING) // when starting to circle
   	{
   	  circling_wind_averager.reset( wind_average_observer.get_output(), 100);
   	  corrected_wind_averager.settle(wind_average_observer.get_output());

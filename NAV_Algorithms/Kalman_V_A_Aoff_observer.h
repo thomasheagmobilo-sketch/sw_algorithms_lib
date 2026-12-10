@@ -64,6 +64,13 @@ public:
 
   void update( const float velocity, const float acceleration);
 
+  //! restart at the present velocity, the learned acceleration offset stays
+  void reset( float velocity)
+  {
+    x[VELOCITY] = velocity;
+    x[ACCELERATION] = ZERO;
+  }
+
   inline float get_x( state index) const
   {
       return x[index];

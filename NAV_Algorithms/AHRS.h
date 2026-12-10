@@ -210,6 +210,12 @@ public:
     const float3vector &acc,
     const float3vector &GNSS_acceleration);
 
+  //! false while there is no GNSS fix: GNSS_acceleration is then zero, not measured
+  void set_GNSS_acceleration_valid( bool valid)
+  {
+    GNSS_acceleration_valid = valid;
+  }
+
   //! update the AHRS taking magnetic compass data as a reference
   void update_compass (
     const float3vector &gyro,
@@ -303,6 +309,7 @@ private:
   flight_state_t circling_state;
   heading_type heading_source;
   bool heading_source_changed;
+  bool GNSS_acceleration_valid = true;
   float3vector nav_correction;
   float3vector gyro_correction;
   float3vector earth_rotation;

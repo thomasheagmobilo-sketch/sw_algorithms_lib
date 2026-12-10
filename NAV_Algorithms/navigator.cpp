@@ -36,6 +36,7 @@ void navigator_t::update_at_100Hz (
   body_acceleration = acc;
   body_gyro = gyro;
 
+  ahrs.set_GNSS_acceleration_valid( GNSS_fix_type != 0);
   ahrs.update(
       gyro, acc,
       mag,
