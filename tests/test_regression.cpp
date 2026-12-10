@@ -22,6 +22,7 @@
 #include "flexible_log_file.h"
 #include "microphone_analysis.h"
 #include "AHRS.h"
+#include "atmosphere.h"
 #include "compass_calibrator_3D.h"
 
 // ---- environment stubs --------------------------------------------------
@@ -605,6 +606,18 @@ static void test_compass_degenerate( void)
   delete cal;
 }
 
+static void test_pressure_altitude( void)
+{
+  const float p[] = { 105000.0f, 101325.0f, 89874.6f, 54019.9f, 37600.9f, 30089.6f };
+  const float h[] = {   -301.9f,      0.0f,  1000.0f,   5000.0f,   7620.0f,   9144.0f }; // ICAO tables
+  atmosphere_t atmosphere( 101325.0f);
+  for( unsigned i = 0; i < 6; ++i)
+    {
+      atmosphere.set_pressure( p[i]);
+      check( fabsf( -atmosphere.get_negative_pressure_altitude() - h[i]) < 3.0f, "pressure altitude follows ICAO");
+    }
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -612,6 +625,7 @@ int main( void)
   test_eeprom_power_cut_append();
   test_eeprom_power_cut_swap();
   test_compass_degenerate();
+  test_pressure_altitude();
   test_log_record_headers();
   test_quaternion();
   test_normalize();

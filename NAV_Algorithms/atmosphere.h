@@ -113,10 +113,13 @@ public:
     else
       return  (1.0496346613e-5f * pressure + 0.1671546011f) * density_correction_factor;
   }
+  //! ICAO standard atmosphere (troposphere formula, 1013.25 hPa reference).
+  //! A parabola fitted to low altitudes was 400 m off at FL300 and made the
+  //! pressure variometer read 24 % low there.
   float get_negative_pressure_altitude( void) const
   {
-    float tmp = 8.104381531e-4f * pressure;
-    return - tmp * tmp  + 0.20867299170f * pressure - 14421.43945f;
+    float p = pressure > 1000.0f ? pressure : 1000.0f;
+    return 44330.77f * ( powf( p / 101325.0f, 0.1902632f) - 1.0f);
   }
   float get_TAS_from_dynamic_pressure( float dynamic_pressure) const
   {
