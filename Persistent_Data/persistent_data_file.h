@@ -108,7 +108,12 @@ public:
     for( EEPROM_file_system_node * node = head;
 	 node < tail && node->id < size && node->size != 0 && node->size != ERASED_FLASH_BYTE;
 	 node=node->next())
-      registry[node->id] = node;
+      {
+	// a half written record (power cut) must not hide the older, valid one
+	if( (registry[node->id] != 0) && ((node->next() > tail) || ! node_is_consistent( node)))
+	  continue;
+	registry[node->id] = node;
+      }
   }
 
   bool set_memory_to_existing_data( uint32_t *begin, uint32_t *behind_end)
@@ -319,6 +324,35 @@ public:
 	return false;
 
     return true;
+  }
+
+  //! number of ids with a usable value
+  unsigned count_valid_entries( void)
+  {
+    unsigned count = 0;
+    for( unsigned id = 1; id < size; ++id)
+      if( (registry[id] != 0) && (registry[id]->next() <= tail) && node_is_consistent( registry[id]))
+	++count;
+    return count;
+  }
+
+  //! Both pages hold data: the power was cut during a page swap. Keep the page
+  //! with more usable values; if equal, the one with more free space (the
+  //! compacted copy). @return 0 or 1, the page to erase
+  static unsigned page_to_discard( uint32_t * page_0, uint32_t * page_1, unsigned words)
+  {
+    unsigned valid[2], free_words[2];
+    for( unsigned i = 0; i < 2; ++i)
+      {
+	uint32_t * begin = i ? page_1 : page_0;
+	EEPROM_file_system page;
+	page.set_memory_to_existing_data( begin, begin + words);
+	valid[i] = page.count_valid_entries();
+	free_words[i] = page.get_remaining_space_words();
+      }
+    if( valid[0] != valid[1])
+      return valid[0] < valid[1] ? 0 : 1;
+    return free_words[0] < free_words[1] ? 0 : 1;
   }
 
   void import_all_data (const EEPROM_file_system &source, bool synchronized = true)

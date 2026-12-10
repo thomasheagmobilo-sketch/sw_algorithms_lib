@@ -26,12 +26,14 @@
 
 // ---- environment stubs --------------------------------------------------
 EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> permanent_data_file;
+static unsigned flash_words_left = 0xffffffffu;
 static unsigned unlocked_flash_writes = 0; // synchronized flash writes done without holding the EEPROM lock
 void FLASH_write( uint32_t * dest, uint32_t * source, unsigned n_words, bool synchronized)
 {
   if( synchronized && stub_lock_depth() == 0)
     ++unlocked_flash_writes;
-  memcpy( dest, source, n_words * sizeof( uint32_t));
+  for( unsigned i = 0; i < n_words && flash_words_left > 0; ++i, --flash_words_left) // power cut
+    memcpy( dest + i, source + i, sizeof( uint32_t)); // no aliasing assumptions
 }
 
 static uint32_t log_buffer[512];
@@ -483,10 +485,75 @@ static void test_induction_model( void)
   check( model.get_induction_data_at( 90, 180).valid, "induction model: corner of the grid");
 }
 
+// power cut after every single word while a newer value is appended
+static void test_eeprom_power_cut_append( void)
+{
+  static uint32_t storage[64];
+  float old_value[3] = { 1.0f, 2.0f, 3.0f }, new_value[3] = { 4.0f, 5.0f, 6.0f };
+  bool never_lost = true;
+  for( unsigned cut = 0; cut <= 4; ++cut)
+    {
+      memset( storage, 0xff, sizeof storage);
+      EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> fs;
+      fs.set_memory_to_existing_data( storage, storage + 64);
+      fs.store_data( MAG_SENSOR_XFER_MATRIX, 3, old_value);
+      flash_words_left = cut;
+      fs.store_data( MAG_SENSOR_XFER_MATRIX, 3, new_value);
+      flash_words_left = 0xffffffffu;
+      EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> rebooted;
+      rebooted.set_memory_to_existing_data( storage, storage + 64);
+      float v[3] = { 0 };
+      if( ! rebooted.retrieve_data( MAG_SENSOR_XFER_MATRIX, 3, v)
+	  || (memcmp( v, old_value, sizeof v) != 0 && memcmp( v, new_value, sizeof v) != 0))
+	never_lost = false;
+    }
+  check( never_lost, "EEPROM: a power cut while appending keeps the old or the new value");
+}
+
+// power cut after every single word of a page swap: the page that is kept must hold everything
+static void test_eeprom_power_cut_swap( void)
+{
+  static uint32_t page_0[64], page_1[64];
+  float a[3] = { 1.0f, 2.0f, 3.0f }, b[3] = { 4.0f, 5.0f, 6.0f }, m[6] = { 7, 8, 9, 10, 11, 12 };
+  bool complete = true;
+  for( unsigned direction = 0; direction < 2; ++direction)
+    for( unsigned cut = 1; cut <= 16; ++cut)
+      {
+	uint32_t * source = direction ? page_1 : page_0;
+	uint32_t * target = direction ? page_0 : page_1;
+	memset( page_0, 0xff, sizeof page_0);
+	memset( page_1, 0xff, sizeof page_1);
+	EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> old_fs;
+	old_fs.set_memory_to_existing_data( source, source + 64);
+	old_fs.store_data( SENS_TILT_ROLL, (uint8_t)42);
+	old_fs.store_data( MAG_SENSOR_XFER_MATRIX, 3, a);
+	old_fs.store_data( MAG_SENSOR_XFER_MATRIX, 3, b); // outdated entry, not copied
+	old_fs.store_data( ACCELEROMETER_CALIBRATION, 6, m);
+
+	EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> new_fs( (EEPROM_file_system_node *)target, (EEPROM_file_system_node *)(target + 64));
+	flash_words_left = cut;
+	new_fs.import_all_data( old_fs);
+	flash_words_left = 0xffffffffu;
+
+	unsigned discard = EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID>::page_to_discard( page_0, page_1, 64);
+	uint32_t * kept = discard ? page_0 : page_1;
+	EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> rebooted;
+	rebooted.set_memory_to_existing_data( kept, kept + 64);
+	float v[6] = { 0 };
+	uint8_t id = 0;
+	if( ! rebooted.retrieve_data( SENS_TILT_ROLL, id) || id != 42) complete = false;
+	if( ! rebooted.retrieve_data( MAG_SENSOR_XFER_MATRIX, 3, v) || memcmp( v, b, 12) != 0) complete = false;
+	if( ! rebooted.retrieve_data( ACCELEROMETER_CALIBRATION, 6, v) || memcmp( v, m, 24) != 0) complete = false;
+      }
+  check( complete, "EEPROM: a power cut during a page swap loses nothing");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
   test_eeprom_broken_chains();
+  test_eeprom_power_cut_append();
+  test_eeprom_power_cut_swap();
   test_log_record_headers();
   test_quaternion();
   test_normalize();
