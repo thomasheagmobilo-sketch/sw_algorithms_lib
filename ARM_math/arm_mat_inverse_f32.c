@@ -234,7 +234,8 @@ arm_status arm_mat_inverse_f32(
       
 
       /* Update the status if the matrix is singular */
-      if ((flag != 1U) && (pivot == 0.0f))
+      /* a zero pivot is singular, also after an earlier row exchange */
+      if (pivot == 0.0f)
       {
         return ARM_MATH_SINGULAR;
       }

@@ -26,7 +26,7 @@ TEST_SOURCES := test_regression.cpp $(LIB)/Output_Formatter/ascii_support.cpp $(
                   Kalman_V_A_Aoff_observer.cpp)
 # C sources the tested code needs, compiled as C
 TEST_C_SOURCES := $(LIB)/ARM_math/arm_mat_inverse_f32.c $(LIB)/ARM_math/arm_mat_mult_f32.c \
-                  $(LIB)/ARM_math/arm_mat_trans_f32.c
+                  $(LIB)/ARM_math/arm_mat_trans_f32.c $(LIB)/ARM_math/arm_mat_inverse_f64.c
 
 # language standards and flags as in sw_sensor's release builds (see its README, "Release toolchain")
 CXXSTD   := -std=gnu++14 -fno-exceptions -fno-rtti

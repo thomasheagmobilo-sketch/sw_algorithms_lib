@@ -1275,6 +1275,20 @@ static void test_implausible_settings( void)
   check( ! fpu_error_seen() && __builtin_isfinite( output), "filter: tiny cutoff frequency");
 }
 
+// a dead magnetometer axis gives a column of zeros after a row exchange
+static void test_singular_matrix( void)
+{
+  float32_t data[9] = { 0, 1, 0,  1, 0, 0,  0, 0, 0 }, result[9];
+  arm_matrix_instance_f32 in = { 3, 3, data }, out = { 3, 3, result };
+  clear_underflow();
+  arm_status status = arm_mat_inverse_f32( &in, &out);
+  check( status == ARM_MATH_SINGULAR && ! fpu_error_seen(), "matrix inverse: singular after a row exchange");
+
+  float64_t data64[9] = { 0, 1, 0,  1, 0, 0,  0, 0, 0 }, result64[9];
+  arm_matrix_instance_f64 in64 = { 3, 3, data64 }, out64 = { 3, 3, result64 };
+  check( arm_mat_inverse_f64( &in64, &out64) == ARM_MATH_SINGULAR, "matrix inverse: singular, double");
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -1316,6 +1330,7 @@ int main( void)
   test_filter_retune();
   test_vario_start_in_flight();
   test_implausible_settings();
+  test_singular_matrix();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);

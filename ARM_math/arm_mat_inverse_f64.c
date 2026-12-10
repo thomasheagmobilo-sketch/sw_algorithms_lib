@@ -198,7 +198,8 @@ arm_status arm_mat_inverse_f64(
 
 
       /* Update the status if the matrix is singular */
-      if ((flag != 1U) && (pivot == 0.0))
+      /* a zero pivot is singular, also after an earlier row exchange */
+      if (pivot == 0.0)
       {
         return ARM_MATH_SINGULAR;
       }
