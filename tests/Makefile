@@ -20,7 +20,10 @@ TEST_SOURCES := test_regression.cpp $(LIB)/Output_Formatter/ascii_support.cpp $(
                 $(LIB)/Persistent_Data/CRC16_table.cpp $(LIB)/Persistent_Data/flexible_log_file.cpp \
                 $(LIB)/Generic_Algorithms/microphone_analysis.cpp $(LIB)/Persistent_Data/persistent_data.cpp \
                 $(LIB)/NAV_Algorithms/earth_induction_model.cpp $(LIB)/NAV_Algorithms/AHRS.cpp $(LIB)/NAV_Algorithms/compass_calibrator_3D.cpp \
-                $(LIB)/NAV_Algorithms/sensor_orientation_setup.cpp
+                $(LIB)/NAV_Algorithms/sensor_orientation_setup.cpp \
+                $(addprefix $(LIB)/NAV_Algorithms/, organizer.cpp navigator.cpp variometer.cpp atmosphere.cpp \
+                  air_density_observer.cpp KalmanVario.cpp KalmanVario_PVA.cpp Kalman_V_A_observer.cpp \
+                  Kalman_V_A_Aoff_observer.cpp)
 # C sources the tested code needs, compiled as C
 TEST_C_SOURCES := $(LIB)/ARM_math/arm_mat_inverse_f32.c $(LIB)/ARM_math/arm_mat_mult_f32.c \
                   $(LIB)/ARM_math/arm_mat_trans_f32.c

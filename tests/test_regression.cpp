@@ -25,6 +25,7 @@
 #include "atmosphere.h"
 #include "compass_calibrator_3D.h"
 #include "sensor_orientation_setup.h"
+#include "organizer.h"
 
 // ---- environment stubs --------------------------------------------------
 EEPROM_file_system<LOWEST_UNUSED_EEPROM_ID> permanent_data_file;
@@ -77,8 +78,14 @@ bool write_EEPROM_value( EEPROM_PARAMETER_ID id, float value)
 static float baselength_override = NAN; // NaN: use the default
 static const float * vario_tc_override;
 
+uint32_t system_state; // the firmware provides these two
+void signal_logger_event( uint32_t) {}
+
 float configuration( EEPROM_PARAMETER_ID id)
 {
+  if( ( id == SENS_TILT_ROLL || id == SENS_TILT_PITCH || id == SENS_TILT_YAW)
+      && fake_present[ (uint8_t)id])
+    return fake_value[ (uint8_t)id];
   if( id == VARIO_TC && vario_tc_override)
     return *vario_tc_override;
   if( id == ANT_BASELENGTH && baselength_override == baselength_override)
@@ -952,6 +959,67 @@ static void test_AHRS_circling_without_GNSS( void)
   check( holds, "AHRS: horizon holds in circles without GNSS");
 }
 
+// one setup measurement as the display commands it
+static void setup_measurement( organizer_t &organizer, communicator_command_t command,
+			       measurement_data_t &m, float x, float y, float z)
+{
+  D_GNSS_coordinates_t c = {};
+  m.acc[0] = x; m.acc[1] = y; m.acc[2] = z;
+  organizer.on_command( command, c, m);
+  for( unsigned i = 0; i < VECTOR_AVERAGE_COUNT_SETUP; ++i)
+    organizer.manage_attitude_setup_in_progress( c, m);
+}
+
+static void test_orientation_setup_commands( void)
+{
+  const float g = 9.81f, s = sinf( 0.1745f), cs = cosf( 0.1745f); // 10 degrees
+  organizer_t * organizer = new organizer_t;
+  measurement_data_t m = {};
+  m.mag[0] = 0.45f; m.mag[2] = 0.89f;
+  D_GNSS_coordinates_t c = {};
+  fake_writable = true;
+  const EEPROM_PARAMETER_ID tilt[] = { SENS_TILT_ROLL, SENS_TILT_PITCH, SENS_TILT_YAW};
+  for( EEPROM_PARAMETER_ID id : tilt)
+    write_EEPROM_value( id, 0.0f);
+  organizer->initialize_before_measurement();
+
+  setup_measurement( *organizer, MEASURE_CALIB_LEFT,  m, 0.0f,  g * s, -g * cs);
+  setup_measurement( *organizer, MEASURE_CALIB_RIGHT, m, 0.0f, -g * s, -g * cs);
+  setup_measurement( *organizer, MEASURE_CALIB_LEVEL, m, 0.0f, 0.0f, -g);
+  check( organizer->on_command( SET_SENSOR_ROTATION, c, m), "setup: complete ground setup accepted");
+  setup_measurement( *organizer, MEASURE_CALIB_LEVEL, m, 0.0f, 0.0f, -g);
+  check( ! organizer->on_command( SET_SENSOR_ROTATION, c, m),
+	 "setup: level alone does not reuse old wing measurements");
+
+  // box mounted with 10 degrees of roll and pitch, setting still zero: the
+  // straight flight measurement must find roll and pitch. Gravity says nothing
+  // about yaw, the smallest correction leaves 1.75 degrees at this large tilt.
+  for( EEPROM_PARAMETER_ID id : tilt)
+    write_EEPROM_value( id, 0.0f);
+  organizer->initialize_before_measurement();
+  quaternion<float> mounted;
+  mounted.from_euler( 0.1745f, 0.1745f, 0.0f);
+  float3matrix mapping;
+  mounted.get_rotation_matrix( mapping);
+  float3vector down_force;
+  down_force[2] = -g;
+  float3vector seen = mapping.reverse_map( down_force);
+  setup_measurement( *organizer, FINE_TUNE_CALIB, m, seen[0], seen[1], seen[2]);
+  check( organizer->on_command( SET_SENSOR_ROTATION, c, m), "setup: fine tuning accepted");
+  float angle[3] = {};
+  for( unsigned i = 0; i < 3; ++i)
+    read_EEPROM_value( tilt[i], angle[i]);
+  printf( "  fine tuning: roll %.2f pitch %.2f yaw %.2f deg\n", (double)( angle[0] * 57.29578f),
+	  (double)( angle[1] * 57.29578f), (double)( angle[2] * 57.29578f));
+  check( fabsf( angle[0] - 0.1745f) < 0.01f && fabsf( angle[1] - 0.1745f) < 0.01f
+	 && fabsf( angle[2]) < 0.035f, "setup: fine tuning finds roll and pitch, hardly any yaw");
+
+  for( EEPROM_PARAMETER_ID id : tilt)
+    fake_present[ (uint8_t)id] = false;
+  fake_writable = false;
+  delete organizer;
+}
+
 int main( void)
 {
   test_eeprom_file_system();
@@ -987,6 +1055,7 @@ int main( void)
   test_density_limits();
   test_time_constants();
   test_AHRS_circling_without_GNSS();
+  test_orientation_setup_commands();
   test_stored_compass_rotation(); // last: it replaces the EEPROM area
 
   printf( "%u checks, %u failed\n", checks, failures);
