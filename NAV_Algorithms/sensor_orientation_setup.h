@@ -55,4 +55,9 @@ void setup_compass_calibrator_3d( void);
 void rotate_compass_calibration( const float3matrix & old_mapping, const float3matrix & new_mapping,
 				 bool rotate_external);
 
+//! for angles changed through the configuration file, before the organizer
+//! exists: turn the stored matrix of the internal magnetometer. Angles: roll,
+//! pitch, yaw in rad.
+void rotate_stored_compass_calibration( const float * old_angles, const float * new_angles);
+
 #endif /* NAV_ALGORITHMS_SENSOR_ORIENTATION_SETUP_H_ */

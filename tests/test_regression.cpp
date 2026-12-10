@@ -612,6 +612,15 @@ static float calibrate_circle( compass_calibrator_3D_t &cal, float noise, float 
   return largest;
 }
 
+static void test_compass_weak_field( void)
+{
+  // magnetometer unit of 55 uT in a 22 uT field with 40 uT hard iron
+  float p[12] = { 1.9f, 2.9f, 0.0f, 0.0f,  -1.8f, 0.0f, 2.5f, 0.0f,  0.3f, 0.0f, 0.0f, 2.5f };
+  check( compass_calibrator_3D_t::is_plausible( p), "compass: weak field with hard iron is accepted");
+  p[1] = 400.0f;
+  check( ! compass_calibrator_3D_t::is_plausible( p), "compass: absurd gain is rejected");
+}
+
 static void test_compass_degenerate( void)
 {
   const float noise[] = { 0.0f, 0.0f, 0.0f, 0.001f, 0.001f };
@@ -774,6 +783,7 @@ int main( void)
   test_uncalibrated_external_magnetometer(); // before the external one is calibrated
   test_compass_rotation();
   test_output_of_invalid_values();
+  test_compass_weak_field();
   test_compass_degenerate();
   test_compass_external();
   test_wing_tilt();

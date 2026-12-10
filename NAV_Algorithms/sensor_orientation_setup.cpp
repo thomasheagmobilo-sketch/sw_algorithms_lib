@@ -116,3 +116,33 @@ void rotate_compass_calibration( const float3matrix & old_mapping, const float3m
   compass_calibrator_3D.start_learning();
   external_compass_calibrator_3D.start_learning();
 }
+
+void rotate_stored_compass_calibration( const float * old_angles, const float * new_angles)
+{
+  float parameters[12];
+  if( not permanent_data_file.retrieve_data( MAG_SENSOR_XFER_MATRIX, 12, parameters))
+    return; // none yet: the orientation itself is used then
+
+  float3matrix old_mapping, new_mapping, rotation;
+  quaternion<float> q;
+  q.from_euler( old_angles[0], old_angles[1], old_angles[2]);
+  q.get_rotation_matrix( old_mapping);
+  q.from_euler( new_angles[0], new_angles[1], new_angles[2]);
+  q.get_rotation_matrix( new_mapping);
+
+  bool changed = false;
+  for( unsigned i = 0; i < 3; ++i)
+    for( unsigned j = 0; j < 3; ++j)
+      {
+	rotation.e[i][j] = new_mapping.e[i][0] * old_mapping.e[j][0]
+	    + new_mapping.e[i][1] * old_mapping.e[j][1]
+	    + new_mapping.e[i][2] * old_mapping.e[j][2];
+	if( fabsf( rotation.e[i][j] - (i == j ? ONE : ZERO)) > 1e-4f)
+	  changed = true;
+      }
+  if( not changed)
+    return;
+
+  compass_calibrator_3D_t::rotate_parameters( parameters, rotation);
+  permanent_data_file.store_data( MAG_SENSOR_XFER_MATRIX, 12, parameters);
+}

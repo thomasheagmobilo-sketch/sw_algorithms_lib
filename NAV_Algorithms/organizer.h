@@ -246,6 +246,7 @@ private:
   float acceleration_sums[6];
   unsigned acceleration_measurement_complete; //!< bitfield
   unsigned acceleration_count_down;
+  unsigned samples_outside = 0;
 };
 
 #endif /* ORGANIZER_H_ */

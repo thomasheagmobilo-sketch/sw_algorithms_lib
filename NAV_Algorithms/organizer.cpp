@@ -182,9 +182,12 @@ acceleration_calibrator_state organizer_t::manage_acceleration_calibration( cons
   if( (attitude == INVALID) // or: this position is already done, forget ...
       || (acceleration_measurement_complete & (1 << attitude)))
     {
-      attitude_in_progress = INVALID;
+      // noise at the edge of the window must not restart the face every time
+      if( ++samples_outside >= 50)
+	attitude_in_progress = INVALID;
       return WAITING;
     }
+  samples_outside = 0;
 
   if( attitude != attitude_in_progress)
     {

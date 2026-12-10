@@ -90,19 +90,22 @@ bool compass_calibrator_3D_t::learn (
 bool compass_calibrator_3D_t::is_plausible( const float * p, float field_unit)
 {
   // rows of AXES * < offset, three gains >. The output is a unit vector, so a
-  // healthy sensor has gains around 1 / field_unit and offsets well below one. NaN fails every comparison.
+  // healthy sensor has gains around 1 / field_unit and offsets well below one.
+  // Wide limits: gains and offsets are in units of the local field, which is
+  // less than half as strong in South America as the unit assumed here. A stuck
+  // or dead sensor gives gains of several hundred and more. NaN fails every comparison.
   for( unsigned axis = 0; axis < AXES; ++axis)
     {
       const float * row = p + axis * PARAMETERS;
       float gain_square = SQR( field_unit) * (SQR( row[1]) + SQR( row[2]) + SQR( row[3]));
-      if( not (( fabsf( row[0]) < 2.0f) && ( gain_square > 0.09f) && ( gain_square < 9.0f)))
+      if( not (( fabsf( row[0]) < 10.0f) && ( gain_square > 0.04f) && ( gain_square < 100.0f)))
 	return false;
     }
   float determinant =
       p[1] * ( p[6] * p[11] - p[7] * p[10])
     - p[2] * ( p[5] * p[11] - p[7] * p[9])
     + p[3] * ( p[5] * p[10] - p[6] * p[9]);
-  return fabsf( determinant) * field_unit * field_unit * field_unit > 0.1f;
+  return fabsf( determinant) * field_unit * field_unit * field_unit > 0.02f;
 }
 
 void compass_calibrator_3D_t::rotate_parameters( float * p, const float3matrix & rotation)
