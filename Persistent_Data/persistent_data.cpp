@@ -50,7 +50,7 @@ ROM persistent_data_t PERSISTENT_DATA[]=
 	{GNSS_CONFIGURATION, "GNSS_CONFIG",	false, 1.0f, 0},	//! type of GNSS system
 	{ANT_BASELENGTH, "ANT_BASELEN",		false, 1.0f, 0},	//! Slave DGNSS antenna baselength / mm
 	{ANT_SLAVE_DOWN, "ANT_SLAVE_DOWN",	false, 0.0f, 0},	//! Slave (rear) DGNSS antenna higher / m, sign: see update_diff_GNSS()
-	{ANT_SLAVE_RIGHT,"ANT_SLAVE_RIGHT",	false, 0.0f, 0},	//! Slave DGNSS antenna more right / m
+	{ANT_SLAVE_RIGHT,"ANT_SLAVE_RIGHT",	false, 0.0f, 0},	//! Slave (rear) DGNSS antenna further left / m
     };
 
 ROM unsigned PERSISTENT_DATA_ENTRIES = sizeof(PERSISTENT_DATA) / sizeof(persistent_data_t);
