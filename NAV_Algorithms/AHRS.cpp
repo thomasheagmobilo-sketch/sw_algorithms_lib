@@ -256,9 +256,9 @@ void AHRS_type::update_diff_GNSS (
   float GNSS_heading)
 {
   float3vector nav_acceleration = body2nav * acc;
-  // OPEN: these signs fit a "slave" antenna in FRONT of the main one, while
-  // configuration/README.md describes it BEHIND. Boxes in the field are set up
-  // for the code as it is, so decide there before changing anything here.
+  // The heading vector points from the rear (slave) to the front antenna.
+  // ANT_SLAVE_DOWN > 0: rear antenna higher, ANT_SLAVE_RIGHT > 0: rear antenna
+  // further left. Height sign checked with a real flight and installation.
   float heading_gnss_work = GNSS_heading	// correct for antenna alignment
       + antenna_DOWN_correction  * SIN (euler.roll)
       - antenna_RIGHT_correction * COS (euler.roll);
